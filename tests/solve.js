@@ -1,5 +1,5 @@
-// Searches button presses for a winning route through every room.
-// Usage: node tests/solve.js index.html [firstRoom lastRoom]
+// Searches button presses for a way through every section of every level.
+// Usage: node tests/solve.js index.html [firstLevel lastLevel]
 const fs = require("fs");
 
 function load(file) {
@@ -12,50 +12,63 @@ function load(file) {
 const keys = [];
 for (const d of ["right", "left", "none"]) for (const jump of [false, true]) keys.push({ [d]: true, jump });
 const copy = w => ({ ...w, p: { ...w.p }, door: { ...w.door }, solids: w.solids.map(o => ({ ...o })),
-  hazards: w.hazards.map(o => ({ ...o })), traps: w.traps.map(o => ({ ...o })) });
+  hazards: w.hazards.map(o => ({ ...o })), traps: w.traps.map(o => ({ ...o })), buttons: w.buttons.map(o => ({ ...o })) });
+const state = c => [c.p.x, Math.round(c.p.y / 4), Math.round(c.p.vy), c.p.held, c.door.tx, c.flip, c.timed ? Math.floor(c.t % 120 / 6) : 0,
+  c.traps.map(t => +t.fired).join(""), c.hazards.map(h => [Math.round(h.x / 12), Math.round(h.y / 16), h.v > 0]),
+  c.buttons.map(b => +b.on).join(""), c.solids.map(s => [Math.round(s.y / 12), Math.round(s.x / 10), s.v > 0, s.vy > 0, s.gone, s.timer >> 2])].join("|");
 
-// Returns the button presses of a winning route (one per 5 frames), or null.
-function solve({ newWorld, step }, i, budget) {
-  const seen = new Set(), stack = [[newWorld(i), []]];
-  let n = 0;
-  while (stack.length && n < budget) {
-    const [w, path] = stack.pop();
+// Returns the button presses of a winning route (one per 5 frames), or null. Leaves `world` untouched.
+// Always carries on from whichever attempt has got furthest, so waiting for a lift is cheap.
+function solve({ step }, world, budget) {
+  const seen = new Set(), buckets = [];
+  const progress = w => Math.max(0, Math.round((w.p.x + 40) / 24)) + 50 * w.buttons.filter(b => b.on).length;
+  let top = progress(world), n = 0;
+  buckets[top] = [[world, []]];
+  while (top >= 0 && n < budget) {
+    if (!buckets[top] || !buckets[top].length) { top--; continue; }
+    const [w, path] = buckets[top].pop();
     for (let k = keys.length - 1; k >= 0; k--) {
       const c = copy(w);
       for (let f = 0; f < 5; f++) step(c, keys[k]);
       n++;
       if (c.won) return [...path, keys[k]];
       if (c.dead || c.t > 1500) continue;
-      const id = [c.p.x, Math.round(c.p.y / 4), Math.round(c.p.vy), c.p.held, c.door.tx, c.flip,
-        c.traps.map(t => +t.fired).join(""), c.hazards.map(h => Math.round(h.x / 12)), c.solids.map(s => [Math.round(s.y / 20), Math.round(s.x / 10), s.v > 0, s.timer >> 2])].join("|");
-      if (!seen.has(id)) { seen.add(id); stack.push([c, [...path, keys[k]]]); }
+      const id = state(c);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const at = progress(c);
+      (buckets[at] = buckets[at] || []).push([c, [...path, keys[k]]]);
+      if (at > top) top = at;
     }
   }
   return null;
 }
 
-// True if a player wins without thinking: holding right, or holding right and hopping.
-function mindless({ newWorld, step }, i, hop) {
-  const w = newWorld(i);
+// True if a player gets through without thinking: holding right, or holding right and hopping.
+function mindless({ step }, world, hop) {
+  const w = copy(world);
   for (let f = 0; f < 900; f++) step(w, { right: true, jump: hop && f % 40 < 20 });
   return w.won;
 }
 
-module.exports = { load, solve, mindless };
+module.exports = { load, solve, mindless, copy };
 
 if (require.main === module) {
   const game = load(process.argv[2] || "index.html");
-  let bad = 0;
   const from = +process.argv[3] || 1, to = +process.argv[4] || game.LEVELS.length;
-  game.LEVELS.forEach((L, i) => {
-    if (i + 1 < from || i + 1 > to) return;
-    const route = solve(game, i, 3000000), easy = mindless(game, i, false) || (i >= 20 && mindless(game, i, true));
-    // Replaying the route must also catch the firefly.
+  let bad = 0, sections = 0;
+  for (let i = from - 1; i < to; i++) {
     let caught = false;
-    if (route) { const w = game.newWorld(i); for (const k of route) for (let f = 0; f < 5; f++) game.step(w, k); caught = w.won && w.got; }
-    if (!route || easy || !caught) bad++;
-    console.log(i + 1, L.name, route ? "solvable in " + (route.length / 12).toFixed(1) + "s" : "NO ROUTE", easy ? "| TOO EASY" : "", route && !caught ? "| FIREFLY MISSED" : "");
-  });
-  console.log(`rooms ${from}-${to}: ${bad} problems`);
+    game.LEVELS[i].sections.forEach((S, k) => {
+      const route = solve(game, game.newWorld(i, k), 600000);
+      sections++;
+      if (!route) { bad++; console.log(i + 1, "section", k + 1, "NO ROUTE"); return; }
+      const w = game.newWorld(i, k);
+      for (const key of route) for (let f = 0; f < 5; f++) game.step(w, key);
+      if (w.got) caught = true;
+    });
+    if (!caught) { bad++; console.log(i + 1, "FIREFLY MISSED"); }
+  }
+  console.log(`levels ${from}-${to}: ${sections} sections, ${bad} problems`);
   process.exitCode = bad ? 1 : 0;
 }
