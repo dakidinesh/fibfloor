@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Fibfloor</title>
-<meta name="claude:search" content="Fibfloor is a short trap platformer. Guide a little lamp creature to the hatch across eight night-time rooms where floors, spikes, blocks and saws play tricks. Keyboard and touch controls.">
+<meta name="claude:search" content="Fibfloor is a short trap platformer. Guide a little lamp creature to the hatch across 1000 night-time rooms where floors, spikes, blocks and saws play tricks. Keyboard and touch controls.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <style>
   html,body{margin:0;height:100%;background:#0d1024;color:#e8ecff;font-family:ui-monospace,Menlo,monospace;overflow:hidden}
@@ -78,6 +78,117 @@ const LEVELS = [
     traps: [{ at: 215, drop: "a" }, { at: 405, show: "b" }, { at: 525, fall: "c" },
             { at: 700, go: "s", vx: -6 }, { at: 810, door: 40 }] },
 ];
+
+// Rooms 9-1000 are built from mix-and-match tricks. Each seed below was checked by tests/solve.js.
+// 20 worlds of 50 rooms: each world is tougher than the last, and rooms inside a world are
+// ordered from gentlest to meanest.
+const PER_WORLD = 50;
+const WORLDS = ["Front porch", "Mown meadow", "Falling sky", "Saw mill", "Stepping creek",
+  "Mirror marsh", "Runaway road", "Chase canyon", "Trick tower", "Sly summit",
+  "Rusty harbor", "Thorn garden", "Lights out", "Hollow mine", "Frost gallery",
+  "Ember works", "Phantom pier", "Midnight maze", "Storm spire", "Fib finale"];
+// Tricks unlock as the worlds go on.
+const UNLOCKS = [["drop", "pop"], ["hole", "double"], ["block"], ["saw"], ["stones"], ["flip"], ["slider"], ["chaser"]];
+const SEEDS = [12,17,34,42,1,16,32,35,40,11,19,25,4,5,20,7,8,41,15,22,23,28,33,13,29,6,26,2,3,18,21,14,27,39,37,9,10,31,10016,24,38,30,100016,100007,100057,100014,100032,100022,100045,100001,100015,100044,100037,100010,100009,100065,100013,100025,100033,100040,100026,100054,100070,100017,100029,100041,100050,100066,100077,100019,100030,100043,100056,100011,100012,100055,100074,100027,100047,100048,100051,100059,100062,100052,100046,100076,100079,100031,100008,100049,100036,100071,200024,200049,200032,200028,200001,200060,200013,200030,200011,200016,200040,200041,200066,200035,200053,200054,200068,200039,200067,200056,200061,200003,200020,200010,200031,200014,200022,200037,200045,200064,200018,200038,200042,200055,200057,200008,200051,200048,200034,200069,200012,200063,200025,200033,200023,200015,200044,200009,200026,200007,300063,300034,300020,300077,300085,300037,300010,300017,300039,300084,300025,300071,300033,300005,300011,300012,300088,300026,300083,300048,300075,300014,300045,300086,300029,300079,300008,300013,300032,300090,300076,300031,300038,300051,300089,300050,300036,300002,300046,300027,300061,300044,300067,300019,300021,300074,300080,300047,300030,300053,400078,400015,400075,400007,400057,400017,400020,400081,400058,400083,400022,400077,400027,400052,400025,400062,400084,400032,400011,400033,400041,400045,400069,400003,400053,400030,400055,400001,400034,400061,400024,400080,400035,400004,400012,400013,400018,400019,400026,400042,400044,400065,400039,400050,400067,400023,400028,400070,400031,400036,500050,500042,500015,500005,500006,500051,500020,500044,500013,500073,500072,500024,500058,500014,500038,500049,500070,500029,500036,500067,500030,500055,500007,500022,500017,500034,500060,500069,500056,500021,500031,500047,500033,500045,500019,500037,500023,500046,500010,500059,500008,500064,500028,500039,500068,500054,500016,500025,500057,500003,600050,600080,600083,600121,600017,600057,600062,600058,600104,600120,600033,600044,600043,600061,600131,600195,600084,600168,600011,600053,600045,600069,600179,600036,600038,600118,600020,600162,600042,600146,600096,600004,600128,600097,600165,600114,600106,600032,600145,600098,600140,600068,600157,600174,600176,600126,600136,600149,600187,600071,700061,700080,700112,700121,700062,700110,700100,700074,700084,700012,700157,700119,700006,700068,700085,700060,700108,700015,700154,700081,700158,700129,700051,700037,700144,700008,700044,700161,700052,700106,700038,700010,700055,700093,700123,700132,700156,700009,700078,700004,700057,700033,700131,700016,700042,700113,700014,700025,700120,700026,800111,800134,800042,800078,800079,800069,800040,800127,800032,800058,800084,800068,800091,800063,800100,800116,800065,800118,800086,800028,800033,800057,800104,800013,800122,800109,800017,800117,800020,800021,800053,800108,800005,800018,800031,800036,800120,800085,800043,800112,800083,800061,800099,800102,800001,800015,800052,800066,800070,800004,900119,900064,900031,900093,900020,900072,900010,900022,900073,900032,900021,900095,900033,900028,900116,900124,900134,900051,900065,900125,900156,900112,900015,900133,900013,900110,900155,900108,900117,900083,900148,900096,900007,900085,900044,900060,900079,900090,900123,900097,900143,900057,900121,900127,900043,900052,900004,900151,900101,900140,1000161,1000216,1000168,1000096,1000198,1000089,1000129,1000175,1000037,1000153,1000155,1000063,1000113,1000002,1000123,1000054,1000086,1000088,1000167,1000046,1000035,1000209,1000195,1000234,1000040,1000079,1000133,1000074,1000102,1000171,1000029,1000215,1000072,1000204,1000005,1000140,1000125,1000017,1000235,1000162,1000139,1000018,1000021,1000036,1000053,1000062,1000196,1000154,1000031,1000011,1100084,1100135,1100220,1100226,1100082,1100138,1100156,1100002,1100171,1100169,1100203,1100205,1100223,1100067,1100189,1100181,1100232,1100111,1100050,1100106,1100229,1100017,1100019,1100139,1100032,1100148,1100116,1100218,1100233,1100044,1100170,1100030,1100113,1100174,1100048,1100040,1100058,1100132,1100001,1100070,1100145,1100149,1100008,1100122,1100063,1100180,1100088,1100027,1100103,1100222,1200073,1200053,1200057,1200124,1200158,1200208,1200068,1200059,1200081,1200080,1200064,1200202,1200141,1200160,1200182,1200171,1200087,1200189,1200078,1200037,1200011,1200050,1200092,1200106,1200088,1200134,1200098,1200012,1200132,1200162,1200025,1200028,1200040,1200019,1200045,1200210,1200007,1200023,1200027,1200031,1200015,1200195,1200194,1200065,1200102,1200196,1200166,1200122,1200118,1200187,1300054,1300109,1300126,1300139,1300168,1300085,1300174,1300059,1300077,1300151,1300155,1300038,1300087,1300158,1300180,1300066,1300076,1300182,1300163,1300067,1300107,1300014,1300029,1300102,1300125,1300009,1300111,1300129,1300098,1300120,1300079,1300110,1300090,1300095,1300175,1300026,1300070,1300114,1300025,1300146,1300133,1300113,1300072,1300123,1300157,1300030,1300149,1300061,1300119,1300033,1400272,1400110,1400237,1400197,1400227,1400085,1400117,1400115,1400013,1400007,1400067,1400034,1400056,1400153,1400157,1400076,1400112,1400173,1400174,1400222,1400269,1400018,1400103,1400108,1400078,1400152,1400190,1400144,1400038,1400201,1400200,1400121,1400184,1400159,1400178,1400071,1400109,1400111,1400195,1400100,1400051,1400231,1400156,1400107,1400217,1400171,1400256,1400205,1400248,1400063,1500169,1500285,1500293,1500239,1500136,1500172,1500299,1500195,1500067,1500194,1500280,1500022,1500180,1500007,1500295,1500119,1500214,1500174,1500187,1500107,1500045,1500062,1500075,1500236,1500069,1500160,1500168,1500208,1500211,1500282,1500146,1500100,1500252,1500171,1500262,1500311,1500094,1500026,1500006,1500217,1500182,1500197,1500139,1500186,1500043,1500303,1500021,1500218,1500132,1500029,1600222,1600030,1600165,1600079,1600198,1600263,1600211,1600002,1600007,1600093,1600049,1600047,1600174,1600118,1600066,1600107,1600168,1600071,1600244,1600106,1600113,1600154,1600098,1600148,1600060,1600214,1600048,1600141,1600227,1600012,1600056,1600029,1600202,1600062,1600123,1600259,1600008,1600057,1600181,1600256,1600126,1600072,1600026,1600036,1600179,1600041,1600238,1600109,1600115,1600081,1700015,1700255,1700145,1700313,1700141,1700204,1700084,1700324,1700038,1700044,1700058,1700288,1700197,1700230,1700144,1700152,1700138,1700215,1700301,1700287,1700178,1700221,1700290,1700095,1700180,1700047,1700023,1700057,1700177,1700165,1700201,1700302,1700217,1700206,1700239,1700188,1700107,1700034,1700056,1700234,1700214,1700241,1700089,1700033,1700279,1700281,1700092,1700148,1700191,1700079,1800357,1800378,1800234,1800360,1800157,1800036,1800333,1800305,1800345,1800409,1800281,1800110,1800231,1800222,1800374,1800258,1800197,1800219,1800185,1800035,1800312,1800220,1800178,1800346,1800058,1800109,1800011,1800348,1800097,1800369,1800383,1800182,1800224,1800031,1800135,1800363,1800410,1800335,1800152,1800230,1800043,1800054,1800248,1800339,1800372,1800250,1800199,1800038,1800190,1800379,1900238,1900237,1900235,1900013,1900019,1900209,1900082,1900008,1900211,1900148,1900231,1900138,1900263,1900217,1900385,1900219,1900057,1900155,1900349,1900063,1900145,1900312,1900369,1900202,1900386,1900040,1900049,1900214,1900342,1900058,1900241,1900018,1900288,1900293,1900035,1900126,1900243,1900027,1900265,1900215,1900075,1900173,1900156,1900012,1900067,1900193,1900163,1900327,1900090,1900120];
+
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function genLevel(world, seed) {
+  const r = rng(seed), int = (a, b) => a + Math.floor(r() * (b - a + 1)), pick = a => a[int(0, a.length - 1)];
+  const d = world / 19;
+  const tricks = UNLOCKS.slice(0, world + 1).flat(), fresh = UNLOCKS[world] || [];
+  const holes = [], solids = [], hazards = [], traps = [], used = [];
+  let n = 0, x = int(165, 210), flipped = false, chased = false, moving = 0, score = 0;
+  const id = () => "g" + n++;
+  // How close you get before a trap springs: less warning in later worlds.
+  const warn = () => int(55, 75) - Math.round(d * 30);
+  const want = Math.min(5, Math.floor(2 + d * 2.5 + r() * 1.2));
+  while (used.length < want && x < 780) {
+    let t = !used.length && fresh.length && r() < 0.5 ? pick(fresh) : pick(tricks);
+    if (t === "chaser" && (chased || used.length)) t = "pop";
+    if (t === "flip" && flipped) t = "drop";
+    if ((t === "saw" || t === "slider") && moving > (d > 0.5 ? 1 : 0)) t = "block";
+    if (t === "stones" && x > 560) t = "pop";
+    let w;
+    if (t === "drop" || t === "hole") {
+      w = 70 + Math.round(d * 38) + int(0, 14);
+      const a = t === "drop" ? id() : undefined;
+      holes.push({ x, w, id: a });
+      if (a) traps.push({ at: x - warn() + 20, drop: a });
+      score += w / 30;
+    }
+    else if (t === "pop") {
+      w = 36 + Math.round(d * 26) + int(0, 12); const a = id();
+      hazards.push(spikes(x, w, a)); traps.push({ at: x - warn(), show: a }); score += w / 20;
+    }
+    else if (t === "double") {
+      w = 190; const a = id(), b = id(), q = 34 + Math.round(d * 14);
+      hazards.push(spikes(x, q, a), spikes(x + 150, q, b));
+      traps.push({ at: x - warn(), show: a }, { at: x + 30, show: b }); score += 4 + d * 2;
+    }
+    else if (t === "block") { w = 70; const a = id(); solids.push(block(x, a)); traps.push({ at: x - int(30, 45), fall: a }); score += 3; }
+    else if (t === "saw") {
+      w = 90; const a = id(), v = 4 + Math.round(d * 3) + int(0, 1); moving++;
+      hazards.push(saw(980, a)); traps.push({ at: x - 80, go: a, vx: -v }); score += v;
+    }
+    else if (t === "stones") {
+      w = 230; const a = id(), delay = 28 - Math.round(d * 13); holes.push({ x, w });
+      solids.push(floor(x + 80, 70 - Math.round(d * 18), a));
+      traps.push({ at: x + 75, drop: a, delay }); score += 5 + (28 - delay) / 3;
+    }
+    else if (t === "flip") {
+      w = int(90, 110) + Math.round(d * 20); flipped = true; holes.push({ x: x + 20, w: w - 30 });
+      traps.push({ at: x - 60, flip: true }, { at: x + w + 40, flip: false }); score += 6;
+    }
+    else if (t === "slider") {
+      w = 80; const a = id(), v = 2 + int(0, 1) + (d > 0.6 ? 1 : 0); moving++;
+      hazards.push(spikes(x + 40, 40, a, false)); traps.push({ at: x - 90, go: a, vx: -v }); score += 3 + v;
+    }
+    else {
+      w = 0; chased = true; const a = id(), v = Math.round((2 + d * 1.4) * 10) / 10;
+      hazards.push(saw(-60, a)); traps.push({ at: 200, go: a, vx: v }); score += 2 * v;
+    }
+    used.push(t);
+    x += w + (w ? int(64, 150 - Math.round(d * 80)) : 0);
+  }
+
+  // How the hatch behaves.
+  let door = 890, end = "stay";
+  if (world >= 2) end = pick(world >= 6 && r() < 0.3 + d / 2 ? ["shy", "ambush", "twice"] : ["stay", "stay", "shy"]);
+  if (end !== "stay") {
+    const first = traps.push({ at: 800, door: 40 }) - 1;
+    if (end === "ambush") {
+      if (x < 730) { const a = id(); hazards.push(spikes(x, 40, a)); traps.push({ at: x + 100, left: true, after: first, show: a }); }
+      else end = "shy";
+    }
+    if (end === "twice") traps.push({ at: 170, left: true, after: first, door: 890 });
+    score += end === "shy" ? 5 : end === "ambush" ? 8 : 10;
+  }
+  const dark = world >= 12 && r() < 0.25 + (world - 12) * 0.09;
+  if (dark) score += 6;
+
+  holes.sort((a, b) => a.x - b.x);
+  let edge = 0;
+  for (const h of holes) {
+    solids.push(floor(edge, h.x - edge));
+    if (h.id) solids.push(floor(h.x, h.w, h.id));
+    edge = h.x + h.w;
+  }
+  solids.push(floor(edge, 960 - edge));
+  return { door, dark, solids, hazards, traps, score: Math.round(score * 10) / 10 };
+}
+const nameOf = i => `${WORLDS[Math.floor(i / PER_WORLD)]} ${i % PER_WORLD + 1}`;
+SEEDS.forEach((seed, k) => {
+  const i = k + 8;
+  LEVELS.push({ name: nameOf(i), ...genLevel(Math.floor(i / PER_WORLD), seed) });
+});
 
 function newWorld(i) {
   const L = LEVELS[i];
@@ -157,18 +268,20 @@ function step(w, key) {
   if (w.dead) ev.push("die");
   return ev;
 }
-if (typeof module !== "undefined") module.exports = { LEVELS, newWorld, step };
+if (typeof module !== "undefined") module.exports = { LEVELS, newWorld, step, genLevel, nameOf, PER_WORLD };
 </script>
 <script>
 "use strict";
-const cv = document.getElementById("c"), g = cv.getContext("2d");
+const cv = document.getElementById("c"), shade = document.createElement("canvas");
+let g = cv.getContext("2d");
 const key = { left: false, right: false, jump: false };
 let level = 0, deaths = 0, world, pause = 0, finished = false, muted = false, paused = false, parts = [];
 
 function save() { try { localStorage.setItem("fibfloor", JSON.stringify({ level, deaths, finished })); } catch {} }
 function load(d) {
   try { d = d && d.level !== undefined ? d : JSON.parse(localStorage.getItem("fibfloor")); } catch { d = null; }
-  if (d) { level = Math.min(LEVELS.length - 1, d.level | 0); deaths = d.deaths | 0; finished = !!d.finished; }
+  if (d) { level = Math.min(LEVELS.length - 1, d.level | 0); deaths = d.deaths | 0; finished = !!d.finished;
+    if (finished && level < LEVELS.length - 1) { level++; finished = false; } }
   reset();
   requestAnimationFrame(frame);
 }
@@ -201,7 +314,10 @@ const SFX = {
 function wake() { try { ac = ac || new AudioContext(); if (!paused) ac.resume(); } catch {} }
 
 const roomSel = document.getElementById("room");
-LEVELS.forEach((L, i) => roomSel.add(new Option(`${i + 1}. ${L.name}`, i)));
+LEVELS.forEach((L, i) => {
+  if (i % PER_WORLD === 0) roomSel.append(Object.assign(document.createElement("optgroup"), { label: `World ${i / PER_WORLD + 1}: ${WORLDS[i / PER_WORLD]}` }));
+  roomSel.lastElementChild.append(new Option(`${i + 1}. ${L.name}`, i));
+});
 function reset() { world = newWorld(level); parts = []; pause = 0; roomSel.value = level; }
 function setPaused(v) {
   paused = v; key.left = key.right = key.jump = false;
@@ -284,10 +400,11 @@ function draw() {
   for (let i = 0; i < 60; i++) box((i * 163) % 960, (i * 97) % 330, 2, 2, i % 7 ? "#6a72b8" : "#fff");
   g.fillStyle = "#f4f1c9"; g.beginPath(); g.arc(820, 90, 34, 0, 7); g.fill();
 
+  const hue = (168 + Math.floor(level / PER_WORLD) * 36) % 360;
   for (const s of world.solids) {
     if (s.y > 540) continue;
-    box(s.x, s.y, s.w, s.h, "#1f8a7a");
-    box(s.x, s.y, s.w, 7, "#5ee6c4");
+    box(s.x, s.y, s.w, s.h, `hsl(${hue} 60% 33%)`);
+    box(s.x, s.y, s.w, 7, `hsl(${hue} 72% 64%)`);
   }
   const d = world.door;
   box(d.x - 4, d.y - 4, d.w + 8, d.h + 4, "#ffb3e6", 18);
@@ -317,6 +434,14 @@ function draw() {
     box(p.x + 6 + p.face * 3, p.y + 8, 4, 6, "#2b2458"); box(p.x + 13 + p.face * 3, p.y + 8, 4, 6, "#2b2458");
     const k = p.ground && (key.left || key.right) ? Math.sin(world.t * .6) * 3 : 0;
     box(p.x + 3, p.y + 25 + Math.min(0, k), 5, 5, "#e8a84a"); box(p.x + 14, p.y + 25 + Math.min(0, -k), 5, 5, "#e8a84a");
+  }
+  if (LEVELS[level].dark && !world.dead) {
+    const lit = (x, y, r) => { const l = g.createRadialGradient(x, y, r * .4, x, y, r); l.addColorStop(0, "#000"); l.addColorStop(1, "#0000"); g.globalCompositeOperation = "destination-out"; g.fillStyle = l; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    shade.width = 960; shade.height = 540;
+    const main = g; g = shade.getContext("2d");
+    g.fillStyle = "#05060ff5"; g.fillRect(0, 0, 960, 540);
+    lit(p.x + 11, p.y + 14, 190); lit(world.door.x + 17, world.door.y + 24, 70);
+    g = main; g.drawImage(shade, 0, 0);
   }
   for (const q of parts) box(q.x, q.y, 5, 5, "#ffe27a");
 

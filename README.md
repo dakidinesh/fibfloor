@@ -1,7 +1,7 @@
 # Fibfloor
 
-A short trap platformer: guide a little lamp creature to the hatch across eight
-night-time rooms that play tricks on you.
+A short trap platformer: guide a little lamp creature to the hatch across a thousand
+night-time rooms, across twenty worlds, that play tricks on you.
 
 ## Play
 Open `index.html` in a browser.
