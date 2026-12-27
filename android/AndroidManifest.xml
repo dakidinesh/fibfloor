@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.dakidinesh.fibfloor">
+  <uses-permission android:name="android.permission.VIBRATE" />
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <application android:label="Fibfloor" android:icon="@mipmap/icon" android:theme="@style/Game"
       android:isGame="true" android:allowBackup="true" android:enableOnBackInvokedCallback="false">
