@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game's lamp character standing on a strip of floor. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#5EE6C4" android:pathData="M24,76h24v7h-24z M66,76h18v7h-18z"/>
+  <path android:fillColor="#C0702C" android:pathData="M42,70h10v7h-10z M57,70h10v7h-10z"/>
+  <path android:strokeColor="#FF6F8A" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M44,56 Q30,52 28,62"/>
+  <path android:fillColor="#FFDA6E" android:pathData="M53,40h2c10,0 16,6 16,16c0,11 -6,17 -16,17h-2c-10,0 -16,-6 -16,-17c0,-10 6,-16 16,-16z"/>
+  <path android:fillColor="#A85A24" android:pathData="M44,34h20v7h-20z M51,27h6v8h-6z"/>
+  <path android:fillColor="#2B2150" android:pathData="M51,49h5v10h-5z M62,49h5v10h-5z"/>
+</vector>
