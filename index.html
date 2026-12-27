@@ -82,6 +82,11 @@
   @keyframes slide{from{opacity:0;transform:translateX(var(--from,30px))}to{opacity:1;transform:none}}
   @keyframes star{from{opacity:0;transform:scale(3) rotate(-160deg)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.screen,.screen *{animation:none!important}}
+  button{text-shadow:0 2px 0 #0006;background-image:linear-gradient(#ffffff2e,#ffffff00 48%),linear-gradient(#444cab,#232861)}
+  .big{text-shadow:0 1px 0 #fff8;background-image:linear-gradient(#ffffff70,#ffffff00 48%),linear-gradient(#ffe685,#f0a232)}
+  #grid button:disabled{background-image:linear-gradient(#20234a,#161935)}
+  #grid button.current{background-image:linear-gradient(#ffffff33,#ffffff00 48%),linear-gradient(#7c66d0,#3d2f80)}
+  #map,#settings,#paused,#done{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 </style>
 </head>
 <body>
@@ -386,13 +391,22 @@ function loadProgress(d) {
 
 /* ---------- sound ---------- */
 let ac, nextNote = 0, noteNo = 0;
-function tone(f, dur, type = "square", vol = .05, when = 0, slide = 0) {
+let echo;
+function tone(f, dur, type = "square", vol = .05, when = 0, slide = 0, wet = false) {
   if (!ac) return;
   const t = ac.currentTime + when, o = ac.createOscillator(), a = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
   a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(a).connect(ac.destination); o.start(t); o.stop(t + dur);
+  if (!wet) return;
+  if (!echo) {
+    echo = ac.createDelay(); echo.delayTime.value = .285;
+    const again = ac.createGain(), soft = ac.createBiquadFilter();
+    again.gain.value = .34; soft.type = "lowpass"; soft.frequency.value = 1800;
+    echo.connect(soft); soft.connect(again); again.connect(echo); soft.connect(ac.destination);
+  }
+  a.connect(echo);
 }
 const TUNE = [57,0,64,60,0,67,64,0, 55,0,62,59,0,65,62,0, 53,0,60,57,0,64,60,0, 52,0,59,56,62,0,64,0];
 const hz = n => 440 * 2 ** ((n - 69) / 12);
@@ -402,7 +416,10 @@ function music() {
   const shift = [0, 2, -3, 4, -1][Math.floor(level / PER_WORLD) % 5];
   while (nextNote < ac.currentTime + .15) {
     const i = noteNo % TUNE.length, when = nextNote - ac.currentTime;
-    if (TUNE[i]) tone(hz(TUNE[i] + shift), .17, "triangle", .05, when);
+    if (TUNE[i]) {
+      tone(hz(TUNE[i] + shift), .26, "triangle", .045, when, 0, true);
+      tone(hz(TUNE[i] + shift) * 2.003, .2, "sine", .012, when, 0, true);
+    }
     if (i % 8 === 0) tone(hz(TUNE[i] + shift - 24), .5, "sine", .09, when);
     noteNo++; nextNote += .19;
   }
@@ -598,13 +615,29 @@ function scenery() {
   const mx = 180 + r() * 700;
   const halo = g.createRadialGradient(mx, 100, 30, mx, 100, 150);
   halo.addColorStop(0, "#fff3c044"); halo.addColorStop(1, "#fff3c000"); circle(mx, 100, 150, halo); circle(mx, 100, 36, "#f6f0c4"); circle(mx - 10, 92, 7, "#ded6a4"); circle(mx + 12, 112, 5, "#ded6a4");
+  for (let i = 0; i < 14; i++) {   // soft nebula band
+    const x = i * 80 + r() * 60, y = 40 + i * 14 + r() * 60, rad = 60 + r() * 90;
+    const n = g.createRadialGradient(x, y, 0, x, y, rad);
+    n.addColorStop(0, `hsla(${(h + 60 + i * 6) % 360},80%,65%,.09)`); n.addColorStop(1, "#0000"); circle(x, y, rad, n);
+  }
+  for (let i = 0; i < 26; i++) {   // a few stars that sparkle
+    const x = r() * 1040, y = r() * 260, a = 2 + r() * 4;
+    g.strokeStyle = "#ffffff88"; g.lineWidth = 1; g.beginPath(); g.moveTo(x - a, y); g.lineTo(x + a, y); g.moveTo(x, y - a); g.lineTo(x, y + a); g.stroke();
+  }
   for (let layer = 0; layer < 3; layer++) {
+    const mist = g.createLinearGradient(0, 250 + layer * 50, 0, 420 + layer * 50);
+    mist.addColorStop(0, "#0000"); mist.addColorStop(1, `hsla(${(h + 50) % 360},70%,70%,.10)`);
+    g.fillStyle = mist; g.fillRect(0, 0, 1040, 540);
     const c = `hsl(${(h + 20) % 360} ${34 - layer * 4}% ${24 - layer * 6}%)`, base = 330 + layer * 50;
     g.fillStyle = c;
     for (let x = -60; x < 1080;) {
       const wd = 70 + r() * 130, ht = 40 + r() * (150 - layer * 30);
       if (theme.shape === 0) { g.beginPath(); g.ellipse(x + wd / 2, base + 60, wd * .8, ht, 0, 0, 7); g.fill(); }
-      else if (theme.shape === 1) { g.beginPath(); g.moveTo(x - 30, 540); g.lineTo(x + wd / 2, base - ht + 40); g.lineTo(x + wd + 30, 540); g.fill(); }
+      else if (theme.shape === 1) {
+        const top = base - ht + 40, side = (540 - top) / (wd / 2 + 30);
+        g.beginPath(); g.moveTo(x - 30, 540); g.lineTo(x + wd / 2, top); g.lineTo(x + wd + 30, 540); g.fill();
+        g.fillStyle = "#ffffff14"; g.beginPath(); g.moveTo(x + wd / 2, top); g.lineTo(x + wd / 2 - 40 / side, top + 40); g.lineTo(x + wd / 2, top + 30); g.lineTo(x + wd / 2 + 40 / side, top + 40); g.fill(); g.fillStyle = c;
+      }
       else if (theme.shape === 2) {
         box(x, base - ht + 30, wd * .7, 540, c);
         for (let i = 0; i < 6; i++) if (r() < .5) box(x + 10 + (i % 3) * 18, base - ht + 44 + Math.floor(i / 3) * 22, 7, 9, "#ffe27a55");
@@ -613,6 +646,12 @@ function scenery() {
       x += wd * .8;
     }
     g.fillStyle = c; g.fillRect(0, base + 60, 1040, 540);
+  }
+  for (let x = 60 + r() * 80; x < 1040; x += 170 + r() * 140) {   // distant lamp posts
+    const top = 372 + r() * 26;
+    box(x, top, 3, 100, "#0d0c1c");
+    const l = g.createRadialGradient(x + 1.5, top, 0, x + 1.5, top, 26);
+    l.addColorStop(0, "#ffd9807a"); l.addColorStop(1, "#ffd98000"); circle(x + 1.5, top, 26, l); circle(x + 1.5, top, 3, "#ffe9b0");
   }
   g = main;
 }
@@ -642,7 +681,13 @@ function ground(s) {
   g.save(); g.beginPath(); g.rect(s.x, s.y - 8, s.w, s.h + 8); g.clip();
   for (let row = 0; row * 24 < s.h; row++)
     for (let x = Math.floor(s.x / 40) * 40 - 40 + (row % 2) * 20; x < s.x + s.w; x += 40)
-      box(x + 3, s.y + 14 + row * 24, 32, 17, "#0000002a", 7);
+    {
+      const y = s.y + 14 + row * 24, n = Math.abs((x * 7 + row * 131) % 97);
+      box(x + 3, y + 2, 34, 19, "#00000044", 7);
+      box(x + 3, y, 33, 18, `hsl(${h} ${24 + n % 8}% ${24 - row * 4 + n % 5}%)`, 7);
+      box(x + 7, y + 2, 25, 2, "#ffffff1c", 1);
+      if (n % 3 === 0) circle(x + 10 + n % 17, y + 10, 2, "#00000040");
+    }
   box(s.x, s.y, s.w, 10, `hsl(${h} 62% 52%)`);
   box(s.x, s.y, s.w, 3, `hsl(${h} 80% 76%)`);
   g.fillStyle = `hsl(${h} 62% 52%)`;
@@ -654,12 +699,14 @@ function ground(s) {
 }
 function spikeRow(h) {
   const n = Math.max(1, Math.round(h.w / 15)), s = h.w / n;
+  if (h.h > 4) light(h.x + h.w / 2, h.y + h.h, h.w * .8, "#ff2a5a2a");
   for (let i = 0; i < n; i++) {
     g.fillStyle = grad(h.y, h.y + h.h, "#fff0f4", "#c22d55");
     g.beginPath(); g.moveTo(h.x + i * s, h.y + h.h); g.lineTo(h.x + i * s + s / 2, h.y - 2); g.lineTo(h.x + (i + 1) * s, h.y + h.h); g.fill();
   }
 }
 function blade(h) {
+  light(h.x + h.w / 2, h.y + h.h / 2, 40, "#ff4a7030");
   g.save(); g.translate(h.x + h.w / 2, h.y + h.h / 2); g.rotate(clock * .3);
   g.fillStyle = "#d9def2"; g.beginPath();
   for (let i = 0; i < 24; i++) { const r = i % 2 ? 15 : 22; g.lineTo(Math.cos(i * Math.PI / 12) * r, Math.sin(i * Math.PI / 12) * r); }
@@ -672,6 +719,11 @@ function hatch(d) {
   const cx = d.x + d.w / 2, cy = d.y + d.h / 2, glow = g.createRadialGradient(cx, cy, 6, cx, cy, 60);
   glow.addColorStop(0, "#ff9be077"); glow.addColorStop(1, "#ff9be000");
   circle(cx, cy, 60, glow);
+  light(cx, d.y + d.h, 70, "#d45cff38");
+  for (let i = 0; i < 6; i++) {   // motes rising from the hatch
+    const u = (clock / 90 + i / 6) % 1;
+    circle(cx + Math.sin(i * 2.4 + clock / 30) * 22, d.y + d.h - u * 75, 1.8, `rgba(255,200,240,${1 - u})`);
+  }
   box(d.x - 6, d.y - 7, d.w + 12, d.h + 7, "#8a5fc0", [22, 22, 3, 3]);
   box(d.x - 3, d.y - 3, d.w + 6, d.h + 3, "#ffc6ee", [19, 19, 2, 2]);
   box(d.x, d.y, d.w, d.h, "#35114f", [16, 16, 0, 0]);
@@ -679,6 +731,11 @@ function hatch(d) {
   for (let i = 1; i < 4; i++) { g.beginPath(); g.arc(cx, cy + 2, i * 4.5, clock / 14 * (i % 2 ? 1 : -1), clock / 14 * (i % 2 ? 1 : -1) + 4); g.stroke(); }
 }
 function shadow(x, w) { g.fillStyle = "#00000055"; g.beginPath(); g.ellipse(x, FY + 3, w, 3.5, 0, 0, 7); g.fill(); }
+// Additive light: brightens whatever is underneath.
+function light(x, y, r, colour) {
+  const l = g.createRadialGradient(x, y, 0, x, y, r); l.addColorStop(0, colour); l.addColorStop(1, "#0000");
+  g.globalCompositeOperation = "lighter"; circle(x, y, r, l); g.globalCompositeOperation = "source-over";
+}
 function hero(p, run = p.ground && (key.left || key.right)) {
   if (p.ground && Math.abs(p.y + PH - FY) < 1) shadow(p.x + PW / 2, 15);
   const bob = run ? Math.abs(Math.sin(clock * .35)) * -2 : Math.sin(clock * .05);
@@ -686,6 +743,7 @@ function hero(p, run = p.ground && (key.left || key.right)) {
   const glow = g.createRadialGradient(cx, p.y + 14, 4, cx, p.y + 14, 46);
   glow.addColorStop(0, "#ffe27a66"); glow.addColorStop(1, "#ffe27a00");
   circle(cx, p.y + 14, 46, glow);
+  light(cx, foot, 58, "#ffb84a2e");
   g.save(); g.translate(cx, foot); g.scale(1 + squash * .6, 1 - squash * .6);
   const step = run ? Math.sin(clock * .35) * 5 : 0;
   box(-9 + step, -6, 7, 6, "#c0702c", 3); box(2 - step, -6, 7, 6, "#c0702c", 3);
