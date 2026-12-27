@@ -6,38 +6,91 @@
 <meta name="claude:search" content="Fibfloor is a short trap platformer. Guide a little lamp creature to the hatch across 1000 night-time rooms where floors, spikes, blocks and saws play tricks. Keyboard and touch controls.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <style>
-  html,body{margin:0;height:100%;background:#0d1024;color:#e8ecff;font-family:ui-monospace,Menlo,monospace;overflow:hidden}
-  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;user-select:none;-webkit-user-select:none}
-  canvas{width:min(100vw,calc((100vh - 110px)*16/9));aspect-ratio:16/9;touch-action:none}
-  .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-  button{font:inherit;font-size:14px;background:#1d2247;color:#e8ecff;border:1px solid #4a52a0;border-radius:8px;padding:8px 14px;touch-action:none}
-  select{font:inherit;font-size:14px;background:#1d2247;color:#e8ecff;border:1px solid #4a52a0;border-radius:8px;padding:8px}
-  .pad{display:none;justify-content:space-between;width:100%;box-sizing:border-box;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
-  .pad div{display:flex;gap:14px}
-  .pad button{font-size:28px;width:88px;height:72px;-webkit-touch-callout:none}
-  .pad button.on{background:#4a52a0}
-  body.touch .pad{display:flex}
-  body.touch canvas{width:min(100vw,calc((100vh - 150px)*16/9))}
-  @media (orientation:landscape) and (max-height:520px){
-    body.touch{justify-content:flex-end;gap:0}
-    body.touch canvas{width:min(100vw,calc((100vh - 36px)*16/9))}
-    body.touch .pad{position:fixed;left:0;bottom:max(2px,env(safe-area-inset-bottom));pointer-events:none}
-    body.touch .pad button{pointer-events:auto;opacity:.6;height:56px;width:80px}
-    body.touch .tools{position:fixed;top:4px;right:max(4px,env(safe-area-inset-right));gap:4px}
-    body.touch .tools button,body.touch .tools select{font-size:11px;padding:4px 6px;opacity:.75}
+  html,body{margin:0;height:100%;background:#0b0d1e;color:#eef0ff;font-family:"Trebuchet MS",ui-rounded,system-ui,sans-serif;overflow:hidden}
+  body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;touch-action:none}
+  button{font:inherit;font-weight:bold;font-size:16px;color:#eef0ff;background:linear-gradient(#3a418c,#242a62);border:2px solid #8d96ff66;border-radius:14px;padding:9px 18px;box-shadow:0 4px 0 #12153a;cursor:pointer;touch-action:manipulation}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #12153a}
+  button:disabled{opacity:.35;cursor:default;transform:none}
+  button:focus-visible{outline:3px solid #ffe27a}
+  .big{font-size:24px;padding:12px 54px;background:linear-gradient(#ffe27a,#f2a93b);color:#3a2105;border-color:#fff3bd;box-shadow:0 5px 0 #8a5a12}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:12px;box-sizing:border-box;overflow:auto;background:#0b0d1ecc;z-index:3}
+  .veil{background:#0b0d1e99}
+  .screen>*{flex:none;margin:0}
+  h1{font-size:clamp(44px,13vw,92px);color:#ffe27a;text-shadow:0 6px 0 #b4501f,0 0 40px #ffb94a88;letter-spacing:2px}
+  h2{font-size:28px;text-align:center}
+  .small{font-size:14px;color:#aeb6f5}
+  .row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .head h2{font-size:20px;min-width:200px}
+  #grid{display:grid;grid-template-columns:repeat(10,minmax(0,56px));gap:8px;width:100%;justify-content:center}
+  #grid button{padding:4px 0;border-radius:10px;font-size:15px;min-height:46px}
+  #grid small{display:block;font-size:10px;color:#ffe27a;height:12px}
+  #grid button.current{border-color:#ffe27a;background:linear-gradient(#6a58b8,#3d2f80)}
+  #donestars{font-size:56px;color:#ffe27a;letter-spacing:8px;text-shadow:0 4px 0 #8a5a12}
+  #pausebtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;padding:6px 14px}
+  .playonly{display:none}
+  body.playing #pausebtn{display:block}
+  .pad{position:fixed;z-index:2;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));justify-content:space-between;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
+  .pad div{display:flex;gap:12px}
+  .pad button{pointer-events:auto;touch-action:none;font-size:24px;width:80px;height:58px;opacity:.6}
+  .pad button.on{opacity:1;background:#6a73d0}
+  body.playing.touch .pad{display:flex}
+  @media (orientation:portrait){
+    body.touch .pad{bottom:12vh}
+    .pad button{width:88px;height:76px;opacity:.9}
+  }
+  @media (max-width:640px){#grid{grid-template-columns:repeat(5,minmax(0,56px))}}
+  @media (max-height:460px){
+    .screen{gap:7px}h1{font-size:54px}.big{padding:8px 40px;font-size:20px}
+    #grid button{min-height:36px}#settings button{padding:5px 14px}#donestars{font-size:40px}
   }
 </style>
 </head>
 <body>
-<canvas id="c" width="960" height="540"></canvas>
-<div class="bar pad">
+<div id="stage">
+  <canvas id="c" width="960" height="540"></canvas>
+</div>
+<button id="pausebtn" class="playonly" aria-label="Pause">❚❚</button>
+<div class="pad playonly">
   <div><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button></div>
   <div><button data-k="jump" aria-label="Jump">▲</button></div>
 </div>
-<div class="bar tools">
-  <select id="room" aria-label="Room"></select>
-  <button id="retry">Retry</button><button id="pause">Pause</button><button id="mute">Sound: on</button>
-  <button id="full">Full screen</button><button id="restart">Start over</button>
+
+<div class="screen" id="title">
+  <h1>Fibfloor</h1>
+  <p>The floor is lying to you.</p>
+  <button class="big" id="play">Play</button>
+  <div class="row"><button data-go="map">Levels</button><button data-go="settings">Settings</button></div>
+  <p class="small" id="summary"></p>
+</div>
+
+<div class="screen" id="map">
+  <div class="row head"><button data-go="title">← Back</button>
+    <button id="prevw" aria-label="Previous world">◀</button><h2 id="wname"></h2><button id="nextw" aria-label="Next world">▶</button></div>
+  <p class="small" id="wstars"></p>
+  <div id="grid"></div>
+</div>
+
+<div class="screen" id="settings">
+  <h2>Settings</h2>
+  <button id="sfx"></button><button id="music"></button><button id="full">Full screen</button>
+  <button id="unlock"></button><button id="wipe">Erase progress</button>
+  <button data-go="title">← Back</button>
+</div>
+
+<div class="screen veil" id="paused">
+  <h2>Paused</h2>
+  <button class="big" id="resume">Resume</button>
+  <button id="retry">Restart level</button><button data-go="map">Levels</button><button data-go="title">Main menu</button>
+</div>
+
+<div class="screen veil" id="done">
+  <h2 id="donetitle">Level clear!</h2>
+  <div id="donestars"></div>
+  <p id="donetext"></p>
+  <button class="big" id="next">Next level</button>
+  <div class="row"><button id="again">Replay</button><button data-go="map">Levels</button></div>
 </div>
 <script id="logic">
 "use strict";
@@ -272,23 +325,32 @@ if (typeof module !== "undefined") module.exports = { LEVELS, newWorld, step, ge
 </script>
 <script>
 "use strict";
-const cv = document.getElementById("c"), shade = document.createElement("canvas");
+const $ = id => document.getElementById(id);
+const cv = $("c"), shade = document.createElement("canvas"), back = document.createElement("canvas");
 let g = cv.getContext("2d");
 const key = { left: false, right: false, jump: false };
-let level = 0, deaths = 0, world, pause = 0, finished = false, muted = false, paused = false, parts = [];
+const COUNT = LEVELS.length;
+let level = 0, screen = "title", world = newWorld(0), pause = 0, parts = [], tries = 0, shake = 0, squash = 0, page = 0, clock = 0;
+let prog = { level: 0, unlocked: 0, stars: {}, deaths: 0, sfx: true, music: true, all: false };
 
-function save() { try { localStorage.setItem("fibfloor", JSON.stringify({ level, deaths, finished })); } catch {} }
-function load(d) {
-  try { d = d && d.level !== undefined ? d : JSON.parse(localStorage.getItem("fibfloor")); } catch { d = null; }
-  if (d) { level = Math.min(LEVELS.length - 1, d.level | 0); deaths = d.deaths | 0; finished = !!d.finished;
-    if (finished && level < LEVELS.length - 1) { level++; finished = false; } }
-  reset();
-  requestAnimationFrame(frame);
+/* ---------- saving ---------- */
+function save() { try { localStorage.setItem("fibfloor2", JSON.stringify(prog)); } catch {} }
+function loadProgress(d) {
+  try {
+    d = d && d.stars ? d : JSON.parse(localStorage.getItem("fibfloor2"));
+    if (!d) {  // carry over a save from the earlier version
+      const old = JSON.parse(localStorage.getItem("fibfloor"));
+      if (old) d = { level: old.level | 0, unlocked: old.level | 0, deaths: old.deaths | 0 };
+    }
+  } catch { d = null; }
+  Object.assign(prog, d || {});
+  prog.level = Math.max(0, Math.min(COUNT - 1, prog.level | 0));
 }
 
+/* ---------- sound ---------- */
 let ac, nextNote = 0, noteNo = 0;
 function tone(f, dur, type = "square", vol = .05, when = 0, slide = 0) {
-  if (!ac || muted) return;
+  if (!ac) return;
   const t = ac.currentTime + when, o = ac.createOscillator(), a = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
@@ -296,12 +358,15 @@ function tone(f, dur, type = "square", vol = .05, when = 0, slide = 0) {
   o.connect(a).connect(ac.destination); o.start(t); o.stop(t + dur);
 }
 const TUNE = [57,0,64,60,0,67,64,0, 55,0,62,59,0,65,62,0, 53,0,60,57,0,64,60,0, 52,0,59,56,62,0,64,0];
+const hz = n => 440 * 2 ** ((n - 69) / 12);
 function music() {
-  if (!ac || muted) return;
+  if (!ac || !prog.music || screen === "paused") return;
   if (nextNote < ac.currentTime) nextNote = ac.currentTime;
+  const shift = [0, 2, -3, 4, -1][Math.floor(level / PER_WORLD) % 5];
   while (nextNote < ac.currentTime + .15) {
-    const n = TUNE[noteNo % TUNE.length];
-    if (n) tone(440 * 2 ** ((n - 69) / 12), .17, "triangle", .06, nextNote - ac.currentTime);
+    const i = noteNo % TUNE.length, when = nextNote - ac.currentTime;
+    if (TUNE[i]) tone(hz(TUNE[i] + shift), .17, "triangle", .05, when);
+    if (i % 8 === 0) tone(hz(TUNE[i] + shift - 24), .5, "sine", .09, when);
     noteNo++; nextNote += .19;
   }
 }
@@ -311,46 +376,81 @@ const SFX = {
   flip: () => { tone(700, .1); tone(350, .15, "square", .05, .1); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .15, "square", .05, i * .08)),
 };
-function wake() { try { ac = ac || new AudioContext(); if (!paused) ac.resume(); } catch {} }
+const sound = e => { if (prog.sfx) SFX[e](); };
+function wake() { try { ac = ac || new AudioContext(); ac.resume(); } catch {} }
 
-const roomSel = document.getElementById("room");
-LEVELS.forEach((L, i) => {
-  if (i % PER_WORLD === 0) roomSel.append(Object.assign(document.createElement("optgroup"), { label: `World ${i / PER_WORLD + 1}: ${WORLDS[i / PER_WORLD]}` }));
-  roomSel.lastElementChild.append(new Option(`${i + 1}. ${L.name}`, i));
-});
-function reset() { world = newWorld(level); parts = []; pause = 0; roomSel.value = level; }
-function setPaused(v) {
-  paused = v; key.left = key.right = key.jump = false;
-  document.getElementById("pause").textContent = v ? "Resume" : "Pause";
-  if (ac) v ? ac.suspend() : ac.resume();
+/* ---------- screens ---------- */
+function show(name) {
+  screen = name;
+  key.left = key.right = key.jump = false; fingers.clear(); padsChanged();
+  for (const el of document.querySelectorAll(".screen")) el.style.display = el.id === name ? "flex" : "none";
+  document.body.classList.toggle("playing", name === "play");
+  if (name === "title") {
+    const n = Object.values(prog.stars);
+    $("play").textContent = prog.unlocked || prog.deaths ? `Continue: level ${prog.level + 1}` : "Play";
+    $("summary").textContent = `${n.length} of ${COUNT} cleared · ${n.reduce((a, b) => a + b, 0)} ★ · ${prog.deaths} oopses`;
+  }
+  if (name === "map") { page = Math.floor(prog.level / PER_WORLD); drawMap(); }
+  if (name === "settings") labels();
 }
-function goFull() {
-  const el = document.documentElement;
-  const r = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
-  r?.then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
+function labels() {
+  $("sfx").textContent = "Sound effects: " + (prog.sfx ? "on" : "off");
+  $("music").textContent = "Music: " + (prog.music ? "on" : "off");
+  $("unlock").textContent = "Unlock all levels: " + (prog.all ? "on" : "off");
+  $("wipe").textContent = "Erase progress";
 }
-roomSel.onchange = () => { level = +roomSel.value; finished = false; save(); reset(); setPaused(false); roomSel.blur(); };
-document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
-addEventListener("contextmenu", e => e.preventDefault());
-if (matchMedia("(pointer:coarse)").matches) document.body.classList.add("touch");
-addEventListener("touchstart", () => document.body.classList.add("touch"), { passive: true });
-function toggleMute() { muted = !muted; document.getElementById("mute").textContent = "Sound: " + (muted ? "off" : "on"); }
-function startOver() { level = 0; deaths = 0; finished = false; save(); reset(); }
+const open = i => prog.all || i <= prog.unlocked;
+function drawMap() {
+  const first = page * PER_WORLD, grid = $("grid");
+  let got = 0;
+  grid.textContent = "";
+  for (let i = first; i < first + PER_WORLD; i++) {
+    const b = document.createElement("button"), n = prog.stars[i] || 0;
+    got += n;
+    b.innerHTML = `${open(i) ? i + 1 : "🔒"}<small>${"★".repeat(n)}</small>`;
+    b.disabled = !open(i); b.setAttribute("aria-label", `Level ${i + 1}`);
+    if (i === prog.level) b.className = "current";
+    b.onclick = () => start(i);
+    grid.append(b);
+  }
+  $("wname").textContent = `World ${page + 1}: ${WORLDS[page]}`;
+  $("wstars").textContent = `${got} / ${PER_WORLD * 3} ★`;
+  $("prevw").disabled = page === 0; $("nextw").disabled = page === COUNT / PER_WORLD - 1;
+}
+function start(i) {
+  level = i; prog.level = i; tries = 0; save(); scenery(); reset(); show("play");
+}
+function reset() { world = newWorld(level); parts = []; pause = 0; shake = 0; }
+function complete() {
+  const n = tries === 0 ? 3 : tries <= 3 ? 2 : 1;
+  prog.stars[level] = Math.max(n, prog.stars[level] || 0);
+  prog.unlocked = Math.max(prog.unlocked, Math.min(COUNT - 1, level + 1));
+  if (level < COUNT - 1) prog.level = level + 1;
+  save();
+  $("donetitle").textContent = level === COUNT - 1 ? "You made it home!" : "Level clear!";
+  $("donestars").textContent = "★".repeat(n) + "☆".repeat(3 - n);
+  $("donetext").textContent = tries === 0 ? "First try!" : `${tries} oops${tries > 1 ? "es" : ""} on the way`;
+  $("next").hidden = level === COUNT - 1;
+  show("done");
+}
 
+/* ---------- controls ---------- */
 const MAP = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "jump", w: "jump", W: "jump", " ": "jump" };
 addEventListener("keydown", e => {
   wake();
+  if (screen !== "play") {
+    if (e.key === "Escape" && screen === "paused") show("play");
+    return;
+  }
   if (MAP[e.key]) { key[MAP[e.key]] = true; e.preventDefault(); }
   if (e.key === "r" || e.key === "R") reset();
-  if (e.key === "m" || e.key === "M") toggleMute();
-  if (e.key === "p" || e.key === "P" || e.key === "Escape") setPaused(!paused);
-  if (finished && e.key === "Enter") startOver();
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") show("paused");
 });
 addEventListener("keyup", e => { if (MAP[e.key]) key[MAP[e.key]] = false; });
 addEventListener("blur", () => key.left = key.right = key.jump = false);
+document.addEventListener("visibilitychange", () => { if (document.hidden && screen === "play") show("paused"); });
+addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("pointerdown", wake);
-// Each finger is tracked by its own id, so walking and jumping work together,
-// and a thumb can slide from one arrow to the other.
 const fingers = new Map(), pads = [...document.querySelectorAll("[data-k]")];
 function padsChanged() {
   for (const b of pads) {
@@ -358,104 +458,208 @@ function padsChanged() {
     key[b.dataset.k] = on; b.classList.toggle("on", on);
   }
 }
-const under = e => document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k;
 for (const b of pads) b.onpointerdown = e => {
   e.preventDefault(); if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
   fingers.set(e.pointerId, b.dataset.k); padsChanged();
 };
-addEventListener("pointermove", e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, under(e)); padsChanged(); } });
+addEventListener("pointermove", e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k); padsChanged(); } });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, e => { if (fingers.delete(e.pointerId)) padsChanged(); });
-for (const [id, fn] of [["retry", reset], ["mute", toggleMute], ["restart", startOver], ["full", goFull], ["pause", () => setPaused(!paused)]])
-  document.getElementById(id).onclick = e => { e.currentTarget.blur(); fn(); };
+if (matchMedia("(pointer:coarse)").matches) document.body.classList.add("touch");
+addEventListener("touchstart", () => document.body.classList.add("touch"), { passive: true });
 
+const on = (id, fn) => $(id).onclick = e => { e.currentTarget.blur(); fn(); };
+for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => show(b.dataset.go);
+on("play", () => start(prog.level));
+on("pausebtn", () => show("paused"));
+on("resume", () => show("play"));
+on("retry", () => { reset(); show("play"); });
+on("next", () => start(level + 1));
+on("again", () => start(level));
+on("prevw", () => { page--; drawMap(); });
+on("nextw", () => { page++; drawMap(); });
+on("sfx", () => { prog.sfx = !prog.sfx; save(); labels(); });
+on("music", () => { prog.music = !prog.music; save(); labels(); });
+on("unlock", () => { prog.all = !prog.all; save(); labels(); });
+on("full", () => {
+  const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  r?.then(() => window.screen.orientation?.lock?.("landscape")).catch(() => {});
+});
+on("wipe", () => {
+  if ($("wipe").textContent !== "Tap again to erase") { $("wipe").textContent = "Tap again to erase"; return; }
+  Object.assign(prog, { level: 0, unlocked: 0, stars: {}, deaths: 0 }); level = 0; save(); scenery(); reset(); labels();
+});
+
+/* ---------- game loop ---------- */
+function burst(x, y, n, colour, speed, gravity = .4) {
+  for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * speed, vy: -Math.random() * speed * .8, g: gravity, s: 2 + Math.random() * 4, c: colour, life: 20 + Math.random() * 25 });
+}
 function tick() {
-  if (paused) return;
-  for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vy += .4; q.life--; }
+  clock++;
+  if (screen !== "play") return;
+  for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vy += q.g; q.life--; }
   parts = parts.filter(q => q.life > 0);
-  if (finished) return;
+  shake *= .85; squash *= .8;
   if (pause > 0) {
-    if (--pause === 0) {
-      if (world.won) { if (level === LEVELS.length - 1) finished = true; else level++; save(); }
-      reset();
-    }
+    if (--pause === 0) world.won ? complete() : reset();
     return;
   }
+  const before = world.p.ground, p = world.p;
   for (const e of step(world, key)) {
-    SFX[e]();
-    if (e === "die") {
-      deaths++; pause = 40; save();
-      for (let i = 0; i < 26; i++) parts.push({ x: world.p.x + 11, y: Math.min(world.p.y + 15, 530), vx: Math.random() * 10 - 5, vy: -Math.random() * 9, life: 40 });
+    sound(e);
+    if (e === "die") { tries++; prog.deaths++; save(); pause = 45; shake = 14; burst(p.x + 11, Math.min(p.y + 15, 530), 34, "#ffe27a", 12); }
+    if (e === "win") { pause = 40; burst(world.door.x + 17, world.door.y + 20, 40, "#ffb3e6", 9, .15); }
+    if (e === "jump") { squash = -.3; burst(p.x + 11, p.y + PH, 6, "#ffffff66", 4, .1); }
+    if (e === "thud") { shake = 9; burst(p.x + 11, FY, 10, "#ffffff55", 7, .2); }
+  }
+  if (!before && world.p.ground) { squash = .3; burst(p.x + 11, p.y + PH, 5, "#ffffff55", 3, .1); }
+}
+
+/* ---------- art ---------- */
+function box(x, y, w, h, c, r = 0) { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function circle(x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function text(s, x, y, size, c = "#eef0ff", align = "center") {
+  g.font = `bold ${size}px "Trebuchet MS",system-ui,sans-serif`; g.textAlign = align;
+  g.lineWidth = 5; g.strokeStyle = "#0b0d1ecc"; g.lineJoin = "round"; g.strokeText(s, x, y);
+  g.fillStyle = c; g.fillText(s, x, y);
+}
+const grad = (y0, y1, a, b) => { const l = g.createLinearGradient(0, y0, 0, y1); l.addColorStop(0, a); l.addColorStop(1, b); return l; };
+const themeOf = w => ({ sky: (228 + w * 23) % 360, land: (158 + w * 47) % 360, shape: w % 4, air: w % 5 });
+let theme = themeOf(0);
+
+// Each world gets its own skyline, painted once and reused.
+function scenery() {
+  const w = Math.floor(level / PER_WORLD), r = rng(500 + w);
+  theme = themeOf(w);
+  back.width = 1040; back.height = 540;
+  const main = g; g = back.getContext("2d");
+  const h = theme.sky;
+  g.fillStyle = grad(0, 540, `hsl(${h} 48% 8%)`, `hsl(${(h + 40) % 360} 46% 30%)`); g.fillRect(0, 0, 1040, 540);
+  for (let i = 0; i < 90; i++) circle(r() * 1040, r() * 300, r() * 1.5 + .3, "#ffffffaa");
+  const mx = 180 + r() * 700;
+  circle(mx, 100, 62, "#fff6c81c"); circle(mx, 100, 36, "#f6f0c4"); circle(mx - 10, 92, 7, "#ded6a4"); circle(mx + 12, 112, 5, "#ded6a4");
+  for (let layer = 0; layer < 3; layer++) {
+    const c = `hsl(${(h + 20) % 360} ${34 - layer * 4}% ${24 - layer * 6}%)`, base = 330 + layer * 50;
+    g.fillStyle = c;
+    for (let x = -60; x < 1080;) {
+      const wd = 70 + r() * 130, ht = 40 + r() * (150 - layer * 30);
+      if (theme.shape === 0) { g.beginPath(); g.ellipse(x + wd / 2, base + 60, wd * .8, ht, 0, 0, 7); g.fill(); }
+      else if (theme.shape === 1) { g.beginPath(); g.moveTo(x - 30, 540); g.lineTo(x + wd / 2, base - ht + 40); g.lineTo(x + wd + 30, 540); g.fill(); }
+      else if (theme.shape === 2) {
+        box(x, base - ht + 30, wd * .7, 540, c);
+        for (let i = 0; i < 6; i++) if (r() < .5) box(x + 10 + (i % 3) * 18, base - ht + 44 + Math.floor(i / 3) * 22, 7, 9, "#ffe27a55");
+        g.fillStyle = c;
+      } else for (let k = 0; k < 3; k++) { const tx = x + k * wd / 3, ty = base - ht * (.5 + r() * .5) + 30; g.beginPath(); g.moveTo(tx - 24, 540); g.lineTo(tx, ty); g.lineTo(tx + 24, 540); g.fill(); }
+      x += wd * .8;
     }
-    if (e === "win") pause = 30;
+    g.fillStyle = c; g.fillRect(0, base + 60, 1040, 540);
+  }
+  g = main;
+}
+
+// Fireflies, snow, rain, embers or drifting leaves.
+function weather() {
+  for (let i = 0; i < 36; i++) {
+    const sx = (i * 263) % 960, sy = (i * 151) % 440, t = clock + i * 37, a = theme.air;
+    if (a === 0) circle(sx + Math.sin(t / 50) * 30, sy + Math.cos(t / 70) * 20, 2, `rgba(255,240,140,${.35 + .35 * Math.sin(t / 20)})`);
+    else if (a === 1) circle((sx + Math.sin(t / 40) * 20) % 960, (sy + t * .8) % 440, 2.2, "#ffffff99");
+    else if (a === 2) box((sx - t * 2 % 960 + 960) % 960, (sy + t * 7) % 440, 1.5, 12, "#a9c8ff55");
+    else if (a === 3) circle(sx + Math.sin(t / 30) * 14, 440 - (sy + t * .9) % 440, 2, "#ff9a5288");
+    else box((sx + t * .7) % 960, (sy + t * .5 + Math.sin(t / 25) * 16) % 440, 7, 4, `hsla(${theme.land},60%,70%,.6)`, 2);
   }
 }
 
-function box(x, y, w, h, c, r = 0) { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
-function text(s, x, y, size, c = "#e8ecff", align = "center") { g.fillStyle = c; g.font = `bold ${size}px ui-monospace,Menlo,monospace`; g.textAlign = align; g.fillText(s, x, y); }
+// Ground is textured by screen position, so trap pieces leave no visible seam.
+function ground(s) {
+  const h = theme.land;
+  box(s.x, s.y, s.w, s.h, grad(s.y, s.y + 100, `hsl(${h} 38% 32%)`, `hsl(${h} 40% 13%)`));
+  g.save(); g.beginPath(); g.rect(s.x, s.y - 8, s.w, s.h + 8); g.clip();
+  for (let row = 0; row * 24 < s.h; row++)
+    for (let x = Math.floor(s.x / 40) * 40 - 40 + (row % 2) * 20; x < s.x + s.w; x += 40)
+      box(x + 3, s.y + 14 + row * 24, 32, 17, "#0000002a", 7);
+  box(s.x, s.y, s.w, 10, `hsl(${h} 62% 52%)`);
+  box(s.x, s.y, s.w, 3, `hsl(${h} 80% 76%)`);
+  g.fillStyle = `hsl(${h} 62% 52%)`;
+  for (let x = Math.floor(s.x / 13) * 13; x < s.x + s.w; x += 13) {
+    g.beginPath(); g.moveTo(x, s.y + 9); g.lineTo(x + 6, s.y + 15 + (x % 3) * 2); g.lineTo(x + 13, s.y + 9); g.fill();
+    if (x % 5 === 0) box(x + 4, s.y - 6, 2, 6, `hsl(${h} 70% 62%)`);
+  }
+  g.restore();
+}
+function spikeRow(h) {
+  const n = Math.max(1, Math.round(h.w / 15)), s = h.w / n;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = grad(h.y, h.y + h.h, "#fff0f4", "#c22d55");
+    g.beginPath(); g.moveTo(h.x + i * s, h.y + h.h); g.lineTo(h.x + i * s + s / 2, h.y - 2); g.lineTo(h.x + (i + 1) * s, h.y + h.h); g.fill();
+  }
+}
+function blade(h) {
+  g.save(); g.translate(h.x + h.w / 2, h.y + h.h / 2); g.rotate(world.t * .3);
+  g.fillStyle = "#d9def2"; g.beginPath();
+  for (let i = 0; i < 24; i++) { const r = i % 2 ? 15 : 22; g.lineTo(Math.cos(i * Math.PI / 12) * r, Math.sin(i * Math.PI / 12) * r); }
+  g.fill();
+  circle(0, 0, 12, "#8f97bd"); circle(0, 0, 5, "#ff5d7a");
+  for (let i = 0; i < 3; i++) circle(Math.cos(i * 2.1) * 8.5, Math.sin(i * 2.1) * 8.5, 1.7, "#4a5070");
+  g.restore();
+}
+function hatch(d) {
+  const cx = d.x + d.w / 2, cy = d.y + d.h / 2, glow = g.createRadialGradient(cx, cy, 6, cx, cy, 60);
+  glow.addColorStop(0, "#ff9be077"); glow.addColorStop(1, "#ff9be000");
+  circle(cx, cy, 60, glow);
+  box(d.x - 6, d.y - 7, d.w + 12, d.h + 7, "#8a5fc0", [22, 22, 3, 3]);
+  box(d.x - 3, d.y - 3, d.w + 6, d.h + 3, "#ffc6ee", [19, 19, 2, 2]);
+  box(d.x, d.y, d.w, d.h, "#35114f", [16, 16, 0, 0]);
+  g.strokeStyle = "#ff9be0aa"; g.lineWidth = 2;
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.arc(cx, cy + 2, i * 4.5, clock / 14 * (i % 2 ? 1 : -1), clock / 14 * (i % 2 ? 1 : -1) + 4); g.stroke(); }
+}
+function hero(p) {
+  const run = p.ground && (key.left || key.right), bob = run ? Math.abs(Math.sin(clock * .35)) * -2 : Math.sin(clock * .05);
+  const cx = p.x + PW / 2, foot = p.y + PH;
+  const glow = g.createRadialGradient(cx, p.y + 14, 4, cx, p.y + 14, 46);
+  glow.addColorStop(0, "#ffe27a66"); glow.addColorStop(1, "#ffe27a00");
+  circle(cx, p.y + 14, 46, glow);
+  g.save(); g.translate(cx, foot); g.scale(1 + squash * .6, 1 - squash * .6);
+  const step = run ? Math.sin(clock * .35) * 5 : 0;
+  box(-9 + step, -6, 7, 6, "#c0702c", 3); box(2 - step, -6, 7, 6, "#c0702c", 3);
+  g.strokeStyle = "#ff6f8a"; g.lineWidth = 5; g.lineCap = "round"; g.beginPath();   // scarf
+  g.moveTo(-p.face * 7, -12 + bob);
+  g.quadraticCurveTo(-p.face * 18, -14 + Math.sin(clock * .2) * 4, -p.face * (run ? 28 : 18), (run ? -15 : -6) + Math.sin(clock * .3) * 3);
+  g.stroke();
+  box(-11, -27 + bob, 22, 23, grad(-27, -4, "#fff6c2", "#f5b53f"), 10);
+  box(-7, -31 + bob, 14, 5, "#a85a24", 2); box(-2, -36 + bob, 4, 6, "#a85a24", 2);
+  const blink = clock % 190 < 7 ? 2 : 7;
+  box(-6 + p.face * 3, -20 + bob, 4, blink, "#2b2150", 2); box(3 + p.face * 3, -20 + bob, 4, blink, "#2b2150", 2);
+  circle(-7 + p.face * 3, -10 + bob, 2.5, "#ff8f6b99"); circle(8 + p.face * 3, -10 + bob, 2.5, "#ff8f6b99");
+  g.restore();
+}
 
 function draw() {
-  const sky = g.createLinearGradient(0, 0, 0, 540);
-  sky.addColorStop(0, "#0d1024"); sky.addColorStop(1, "#2b2458");
-  box(0, 0, 960, 540, sky);
-  for (let i = 0; i < 60; i++) box((i * 163) % 960, (i * 97) % 330, 2, 2, i % 7 ? "#6a72b8" : "#fff");
-  g.fillStyle = "#f4f1c9"; g.beginPath(); g.arc(820, 90, 34, 0, 7); g.fill();
-
-  const hue = (168 + Math.floor(level / PER_WORLD) * 36) % 360;
-  for (const s of world.solids) {
-    if (s.y > 540) continue;
-    box(s.x, s.y, s.w, s.h, `hsl(${hue} 60% 33%)`);
-    box(s.x, s.y, s.w, 7, `hsl(${hue} 72% 64%)`);
-  }
-  const d = world.door;
-  box(d.x - 4, d.y - 4, d.w + 8, d.h + 4, "#ffb3e6", 18);
-  box(d.x, d.y, d.w, d.h, "#4b1d63", 15);
-  box(d.x + 23, d.y + 25, 5, 5, "#ffe27a", 3);
-
-  for (const h of world.hazards) {
-    if (h.hidden) continue;
-    if (h.saw) {
-      g.save(); g.translate(h.x + h.w / 2, h.y + h.h / 2); g.rotate(world.t * .3);
-      g.fillStyle = "#ff5d7a"; g.beginPath();
-      for (let i = 0; i < 20; i++) { const r = i % 2 ? 13 : 20; g.lineTo(Math.cos(i * Math.PI / 10) * r, Math.sin(i * Math.PI / 10) * r); }
-      g.fill(); box(-4, -4, 8, 8, "#2b2458", 4); g.restore();
-    } else {
-      const n = Math.round(h.w / 16), s = h.w / n;
-      g.fillStyle = "#ff5d7a"; g.beginPath();
-      for (let i = 0; i < n; i++) { g.moveTo(h.x + i * s, h.y + h.h); g.lineTo(h.x + i * s + s / 2, h.y); g.lineTo(h.x + (i + 1) * s, h.y + h.h); }
-      g.fill();
-    }
-  }
-
+  g.save();
+  if (shake > .5) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   const p = world.p;
-  if (!world.dead && !world.won && !finished) {
-    g.fillStyle = "#ffe27a22"; g.beginPath(); g.arc(p.x + 11, p.y + 14, 34, 0, 7); g.fill();
-    box(p.x + 9, p.y - 6, 4, 8, "#ffe27a");
-    box(p.x, p.y, PW, PH - 4, "#ffe27a", 10);
-    box(p.x + 6 + p.face * 3, p.y + 8, 4, 6, "#2b2458"); box(p.x + 13 + p.face * 3, p.y + 8, 4, 6, "#2b2458");
-    const k = p.ground && (key.left || key.right) ? Math.sin(world.t * .6) * 3 : 0;
-    box(p.x + 3, p.y + 25 + Math.min(0, k), 5, 5, "#e8a84a"); box(p.x + 14, p.y + 25 + Math.min(0, -k), 5, 5, "#e8a84a");
-  }
+  g.drawImage(back, -40 - (p.x - 480) * .04, 0);
+  weather();
+  for (const s of world.solids) if (s.y <= 540) ground(s);
+  hatch(world.door);
+  for (const h of world.hazards) if (!h.hidden) h.saw ? blade(h) : spikeRow(h);
+  if (!world.dead && !world.won) hero(p);
   if (LEVELS[level].dark && !world.dead) {
-    const lit = (x, y, r) => { const l = g.createRadialGradient(x, y, r * .4, x, y, r); l.addColorStop(0, "#000"); l.addColorStop(1, "#0000"); g.globalCompositeOperation = "destination-out"; g.fillStyle = l; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
     shade.width = 960; shade.height = 540;
     const main = g; g = shade.getContext("2d");
-    g.fillStyle = "#05060ff5"; g.fillRect(0, 0, 960, 540);
-    lit(p.x + 11, p.y + 14, 190); lit(world.door.x + 17, world.door.y + 24, 70);
+    g.fillStyle = "#04050df5"; g.fillRect(0, 0, 960, 540);
+    g.globalCompositeOperation = "destination-out";
+    for (const [x, y, r] of [[p.x + 11, p.y + 14, 190], [world.door.x + 17, world.door.y + 24, 80]]) {
+      const l = g.createRadialGradient(x, y, r * .4, x, y, r); l.addColorStop(0, "#000"); l.addColorStop(1, "#0000"); circle(x, y, r, l);
+    }
     g = main; g.drawImage(shade, 0, 0);
   }
-  for (const q of parts) box(q.x, q.y, 5, 5, "#ffe27a");
-
-  text(`Room ${level + 1}/${LEVELS.length}: ${LEVELS[level].name}`, 20, 34, 20, "#e8ecff", "left");
-  text(`Oops: ${deaths}`, 20, 60, 16, "#aab2f0", "left");
-  if (level === 0 && world.t < 200) text("Arrows or A/D to walk, Space to jump. Reach the hatch.", 480, 200, 20);
-  if (world.flip) text("← controls reversed →", 480, 150, 24, "#ff9db0");
-  if (paused) { box(0, 0, 960, 540, "#0d1024bb"); text("Paused", 480, 270, 44); }
-  if (world.dead) text("Fibbed!", 480, 250, 44, "#ff9db0");
-  if (finished) {
-    box(230, 170, 500, 180, "#0d1024ee", 16);
-    text("You made it home!", 480, 230, 36, "#ffe27a");
-    text(`Total oopses: ${deaths}`, 480, 275, 20);
-    text("Tap Start over to play again", 480, 315, 16, "#aab2f0");
+  for (const q of parts) box(q.x, q.y, q.s, q.s, q.c, 2);
+  g.restore();
+  if (screen === "play" || screen === "paused") {
+    text(`Level ${level + 1}`, 20, 36, 26, "#ffe27a", "left");
+    text(`${LEVELS[level].name} · oopses ${tries}`, 20, 60, 16, "#c3c9ff", "left");
+    if (level === 0 && world.t < 240) text("Walk and jump to reach the glowing hatch.", 480, 200, 24);
+    if (world.flip) text("← controls reversed →", 480, 150, 28, "#ff9db0");
+    if (world.dead) text("Fibbed!", 480, 260, 56, "#ff9db0");
   }
 }
 
@@ -466,8 +670,14 @@ function frame(t) {
   music(); draw();
   requestAnimationFrame(frame);
 }
-window.claude?.hot?.snapshot(() => ({ level, deaths, finished }));
-window.claude?.hot?.ready ? window.claude.hot.ready(load) : load(window.claude?.hot?.data);
+function boot(d) {
+  loadProgress(d && d.prog);
+  level = prog.level; scenery(); reset(); show("title");
+  if (d && d.screen === "play") start(level);
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(() => ({ prog, screen }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
 </script>
 </body>
 </html>
