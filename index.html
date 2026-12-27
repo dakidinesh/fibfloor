@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fibfloor</title>
+<meta name="claude:search" content="Fibfloor is a short trap platformer. Guide a little lamp creature to the hatch across eight night-time rooms where floors, spikes, blocks and saws play tricks. Keyboard and touch controls.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  html,body{margin:0;height:100%;background:#0d1024;color:#e8ecff;font-family:ui-monospace,Menlo,monospace;overflow:hidden}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;user-select:none;-webkit-user-select:none}
+  canvas{width:min(100vw,calc((100vh - 110px)*16/9));aspect-ratio:16/9;touch-action:none}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  button{font:inherit;font-size:14px;background:#1d2247;color:#e8ecff;border:1px solid #4a52a0;border-radius:8px;padding:8px 14px;touch-action:none}
+  select{font:inherit;font-size:14px;background:#1d2247;color:#e8ecff;border:1px solid #4a52a0;border-radius:8px;padding:8px}
+  .pad{display:none;justify-content:space-between;width:100%;box-sizing:border-box;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+  .pad div{display:flex;gap:14px}
+  .pad button{font-size:28px;width:88px;height:72px;-webkit-touch-callout:none}
+  .pad button.on{background:#4a52a0}
+  body.touch .pad{display:flex}
+  body.touch canvas{width:min(100vw,calc((100vh - 150px)*16/9))}
+  @media (orientation:landscape) and (max-height:520px){
+    body.touch{justify-content:flex-end;gap:0}
+    body.touch canvas{width:min(100vw,calc((100vh - 36px)*16/9))}
+    body.touch .pad{position:fixed;left:0;bottom:max(2px,env(safe-area-inset-bottom));pointer-events:none}
+    body.touch .pad button{pointer-events:auto;opacity:.6;height:56px;width:80px}
+    body.touch .tools{position:fixed;top:4px;right:max(4px,env(safe-area-inset-right));gap:4px}
+    body.touch .tools button,body.touch .tools select{font-size:11px;padding:4px 6px;opacity:.75}
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<div class="bar pad">
+  <div><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button></div>
+  <div><button data-k="jump" aria-label="Jump">▲</button></div>
+</div>
+<div class="bar tools">
+  <select id="room" aria-label="Room"></select>
+  <button id="retry">Retry</button><button id="pause">Pause</button><button id="mute">Sound: on</button>
+  <button id="full">Full screen</button><button id="restart">Start over</button>
+</div>
+<script id="logic">
+"use strict";
+const FY = 440, PW = 22, PH = 30;
+const floor = (x, w, id) => ({ x, y: FY, w, h: 100, id });
+const spikes = (x, w, id, hidden = true) => ({ x, y: FY - 18, w, h: 18, id, hidden });
+const saw = (x, id) => ({ x, y: FY - 36, w: 36, h: 36, id, saw: true });
+const block = (x, id) => ({ x, y: 0, w: 70, h: 50, id });
+
+const LEVELS = [
+  { name: "A gentle stroll", door: 880,
+    solids: [floor(0, 420), floor(420, 110, "a"), floor(530, 430)],
+    traps: [{ at: 380, drop: "a" }] },
+  { name: "Freshly mown", door: 880,
+    solids: [floor(0, 960)],
+    hazards: [spikes(440, 64, "a"), spikes(680, 64, "b")],
+    traps: [{ at: 390, show: "a" }, { at: 630, show: "b" }] },
+  { name: "The shy hatch", door: 860,
+    solids: [floor(0, 960)],
+    hazards: [spikes(440, 50, "a")],
+    traps: [{ at: 790, door: 60 }, { at: 560, left: true, after: 0, show: "a" }] },
+  { name: "Heads up", door: 890,
+    solids: [floor(0, 960), block(400, "a"), block(660, "b")],
+    traps: [{ at: 360, fall: "a" }, { at: 620, fall: "b" }] },
+  { name: "Night delivery", door: 890,
+    solids: [floor(0, 960)],
+    hazards: [saw(980, "a"), saw(1000, "b")],
+    traps: [{ at: 260, go: "a", vx: -5 }, { at: 600, go: "b", vx: -7 }] },
+  { name: "Stepping stones", door: 890,
+    solids: [floor(0, 240), floor(320, 70), floor(460, 70, "a"), floor(600, 70), floor(750, 210, "b")],
+    traps: [{ at: 455, drop: "a", delay: 20 }, { at: 750, drop: "c" }] },
+  { name: "Opposite night", door: 890,
+    solids: [floor(0, 500), floor(590, 370)],
+    traps: [{ at: 300, flip: true }, { at: 700, flip: false }] },
+  { name: "Grand finale", door: 880,
+    solids: [floor(0, 250), floor(250, 90, "a"), floor(340, 620), block(560, "c")],
+    hazards: [spikes(450, 50, "b"), saw(990, "s")],
+    traps: [{ at: 215, drop: "a" }, { at: 405, show: "b" }, { at: 525, fall: "c" },
+            { at: 700, go: "s", vx: -6 }, { at: 810, door: 40 }] },
+];
+
+function newWorld(i) {
+  const L = LEVELS[i];
+  return {
+    level: i, t: 0, dead: false, won: false, flip: false,
+    p: { x: 60, y: FY - PH, vy: 0, ground: true, coyote: 0, buffer: 0, held: false, face: 1 },
+    door: { x: L.door, y: FY - 48, w: 34, h: 48, tx: L.door },
+    solids: L.solids.map(o => ({ ...o, vy: 0, falling: false, gone: false })),
+    hazards: (L.hazards || []).map(o => ({ ...o, vx: 0 })),
+    traps: L.traps.map(o => ({ ...o, fired: false, wait: o.delay || 0 })),
+  };
+}
+
+const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+function step(w, key) {
+  const ev = [];
+  if (w.dead || w.won) return ev;
+  w.t++;
+  const p = w.p, find = id => w.solids.find(o => o.id === id) || w.hazards.find(o => o.id === id);
+
+  for (const tr of w.traps) {
+    if (tr.fired) continue;
+    const cx = p.x + PW / 2;
+    if (!tr.armed) {
+      if (tr.after !== undefined && !w.traps[tr.after].fired) continue;
+      if (tr.left ? cx > tr.at : cx < tr.at) continue;
+      tr.armed = true;
+    }
+    if (tr.wait-- > 0) continue;
+    tr.fired = true;
+    const o = find(tr.drop || tr.show || tr.fall || tr.go);
+    if (tr.drop && o) { o.falling = true; o.gone = true; ev.push("trap"); }
+    if (tr.fall && o) { o.falling = true; ev.push("trap"); }
+    if (tr.show && o) { o.hidden = false; ev.push("trap"); }
+    if (tr.go && o) { o.vx = tr.vx; ev.push("trap"); }
+    if (tr.door !== undefined) { w.door.tx = tr.door; ev.push("trap"); }
+    if (tr.flip !== undefined) { w.flip = tr.flip; ev.push("flip"); }
+  }
+
+  w.door.x += Math.max(-24, Math.min(24, w.door.tx - w.door.x));
+
+  const solid = o => !o.gone;
+  let dir = (key.right ? 1 : 0) - (key.left ? 1 : 0);
+  if (w.flip) dir = -dir;
+  if (dir) p.face = dir;
+  p.x = Math.max(0, Math.min(960 - PW, p.x + dir * 4));
+  for (const s of w.solids) if (solid(s) && hit({ x: p.x, y: p.y, w: PW, h: PH }, s))
+    p.x = dir > 0 ? s.x - PW : s.x + s.w;
+
+  p.coyote = p.ground ? 6 : p.coyote - 1;
+  if (key.jump && !p.held) p.buffer = 7; else p.buffer--;
+  p.held = !!key.jump;
+  if (p.buffer > 0 && p.coyote > 0) { p.vy = -10.8; p.buffer = 0; p.coyote = 0; ev.push("jump"); }
+  p.vy = Math.min(12, p.vy + 0.6);
+  p.y += p.vy;
+  p.ground = false;
+  for (const s of w.solids) if (solid(s) && hit({ x: p.x, y: p.y, w: PW, h: PH }, s)) {
+    if (p.vy > 0) { p.y = s.y - PH; p.ground = true; } else p.y = s.y + s.h;
+    p.vy = 0;
+  }
+
+  const body = { x: p.x + 3, y: p.y + 3, w: PW - 6, h: PH - 4 };
+  for (const s of w.solids) if (s.falling) {
+    s.vy += 1.2; s.y += s.vy;
+    if (!s.gone) {
+      if (hit(body, s)) w.dead = true;
+      if (s.y + s.h >= FY) { s.y = FY - s.h; s.falling = false; ev.push("thud"); }
+    } else if (s.y > 700) s.falling = false;
+  }
+  for (const h of w.hazards) {
+    h.x += h.vx;
+    if (!h.hidden && hit(body, { x: h.x + 5, y: h.y + 6, w: h.w - 10, h: h.h - 6 })) w.dead = true;
+  }
+  if (p.y > 560) w.dead = true;
+  if (!w.dead && w.door.x === w.door.tx && hit(body, w.door)) { w.won = true; ev.push("win"); }
+  if (w.dead) ev.push("die");
+  return ev;
+}
+if (typeof module !== "undefined") module.exports = { LEVELS, newWorld, step };
+</script>
+<script>
+"use strict";
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const key = { left: false, right: false, jump: false };
+let level = 0, deaths = 0, world, pause = 0, finished = false, muted = false, paused = false, parts = [];
+
+function save() { try { localStorage.setItem("fibfloor", JSON.stringify({ level, deaths, finished })); } catch {} }
+function load(d) {
+  try { d = d && d.level !== undefined ? d : JSON.parse(localStorage.getItem("fibfloor")); } catch { d = null; }
+  if (d) { level = Math.min(LEVELS.length - 1, d.level | 0); deaths = d.deaths | 0; finished = !!d.finished; }
+  reset();
+  requestAnimationFrame(frame);
+}
+
+let ac, nextNote = 0, noteNo = 0;
+function tone(f, dur, type = "square", vol = .05, when = 0, slide = 0) {
+  if (!ac || muted) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(a).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+const TUNE = [57,0,64,60,0,67,64,0, 55,0,62,59,0,65,62,0, 53,0,60,57,0,64,60,0, 52,0,59,56,62,0,64,0];
+function music() {
+  if (!ac || muted) return;
+  if (nextNote < ac.currentTime) nextNote = ac.currentTime;
+  while (nextNote < ac.currentTime + .15) {
+    const n = TUNE[noteNo % TUNE.length];
+    if (n) tone(440 * 2 ** ((n - 69) / 12), .17, "triangle", .06, nextNote - ac.currentTime);
+    noteNo++; nextNote += .19;
+  }
+}
+const SFX = {
+  jump: () => tone(300, .12, "square", .04, 0, 620), trap: () => tone(150, .15, "sawtooth", .05, 0, 90),
+  die: () => tone(400, .35, "sawtooth", .07, 0, 50), thud: () => tone(90, .2, "square", .08, 0, 40),
+  flip: () => { tone(700, .1); tone(350, .15, "square", .05, .1); },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .15, "square", .05, i * .08)),
+};
+function wake() { try { ac = ac || new AudioContext(); if (!paused) ac.resume(); } catch {} }
+
+const roomSel = document.getElementById("room");
+LEVELS.forEach((L, i) => roomSel.add(new Option(`${i + 1}. ${L.name}`, i)));
+function reset() { world = newWorld(level); parts = []; pause = 0; roomSel.value = level; }
+function setPaused(v) {
+  paused = v; key.left = key.right = key.jump = false;
+  document.getElementById("pause").textContent = v ? "Resume" : "Pause";
+  if (ac) v ? ac.suspend() : ac.resume();
+}
+function goFull() {
+  const el = document.documentElement;
+  const r = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
+  r?.then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
+}
+roomSel.onchange = () => { level = +roomSel.value; finished = false; save(); reset(); setPaused(false); roomSel.blur(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
+addEventListener("contextmenu", e => e.preventDefault());
+if (matchMedia("(pointer:coarse)").matches) document.body.classList.add("touch");
+addEventListener("touchstart", () => document.body.classList.add("touch"), { passive: true });
+function toggleMute() { muted = !muted; document.getElementById("mute").textContent = "Sound: " + (muted ? "off" : "on"); }
+function startOver() { level = 0; deaths = 0; finished = false; save(); reset(); }
+
+const MAP = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "jump", w: "jump", W: "jump", " ": "jump" };
+addEventListener("keydown", e => {
+  wake();
+  if (MAP[e.key]) { key[MAP[e.key]] = true; e.preventDefault(); }
+  if (e.key === "r" || e.key === "R") reset();
+  if (e.key === "m" || e.key === "M") toggleMute();
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") setPaused(!paused);
+  if (finished && e.key === "Enter") startOver();
+});
+addEventListener("keyup", e => { if (MAP[e.key]) key[MAP[e.key]] = false; });
+addEventListener("blur", () => key.left = key.right = key.jump = false);
+addEventListener("pointerdown", wake);
+// Each finger is tracked by its own id, so walking and jumping work together,
+// and a thumb can slide from one arrow to the other.
+const fingers = new Map(), pads = [...document.querySelectorAll("[data-k]")];
+function padsChanged() {
+  for (const b of pads) {
+    const on = [...fingers.values()].includes(b.dataset.k);
+    key[b.dataset.k] = on; b.classList.toggle("on", on);
+  }
+}
+const under = e => document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k;
+for (const b of pads) b.onpointerdown = e => {
+  e.preventDefault(); if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
+  fingers.set(e.pointerId, b.dataset.k); padsChanged();
+};
+addEventListener("pointermove", e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, under(e)); padsChanged(); } });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, e => { if (fingers.delete(e.pointerId)) padsChanged(); });
+for (const [id, fn] of [["retry", reset], ["mute", toggleMute], ["restart", startOver], ["full", goFull], ["pause", () => setPaused(!paused)]])
+  document.getElementById(id).onclick = e => { e.currentTarget.blur(); fn(); };
+
+function tick() {
+  if (paused) return;
+  for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vy += .4; q.life--; }
+  parts = parts.filter(q => q.life > 0);
+  if (finished) return;
+  if (pause > 0) {
+    if (--pause === 0) {
+      if (world.won) { if (level === LEVELS.length - 1) finished = true; else level++; save(); }
+      reset();
+    }
+    return;
+  }
+  for (const e of step(world, key)) {
+    SFX[e]();
+    if (e === "die") {
+      deaths++; pause = 40; save();
+      for (let i = 0; i < 26; i++) parts.push({ x: world.p.x + 11, y: Math.min(world.p.y + 15, 530), vx: Math.random() * 10 - 5, vy: -Math.random() * 9, life: 40 });
+    }
+    if (e === "win") pause = 30;
+  }
+}
+
+function box(x, y, w, h, c, r = 0) { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function text(s, x, y, size, c = "#e8ecff", align = "center") { g.fillStyle = c; g.font = `bold ${size}px ui-monospace,Menlo,monospace`; g.textAlign = align; g.fillText(s, x, y); }
+
+function draw() {
+  const sky = g.createLinearGradient(0, 0, 0, 540);
+  sky.addColorStop(0, "#0d1024"); sky.addColorStop(1, "#2b2458");
+  box(0, 0, 960, 540, sky);
+  for (let i = 0; i < 60; i++) box((i * 163) % 960, (i * 97) % 330, 2, 2, i % 7 ? "#6a72b8" : "#fff");
+  g.fillStyle = "#f4f1c9"; g.beginPath(); g.arc(820, 90, 34, 0, 7); g.fill();
+
+  for (const s of world.solids) {
+    if (s.y > 540) continue;
+    box(s.x, s.y, s.w, s.h, "#1f8a7a");
+    box(s.x, s.y, s.w, 7, "#5ee6c4");
+  }
+  const d = world.door;
+  box(d.x - 4, d.y - 4, d.w + 8, d.h + 4, "#ffb3e6", 18);
+  box(d.x, d.y, d.w, d.h, "#4b1d63", 15);
+  box(d.x + 23, d.y + 25, 5, 5, "#ffe27a", 3);
+
+  for (const h of world.hazards) {
+    if (h.hidden) continue;
+    if (h.saw) {
+      g.save(); g.translate(h.x + h.w / 2, h.y + h.h / 2); g.rotate(world.t * .3);
+      g.fillStyle = "#ff5d7a"; g.beginPath();
+      for (let i = 0; i < 20; i++) { const r = i % 2 ? 13 : 20; g.lineTo(Math.cos(i * Math.PI / 10) * r, Math.sin(i * Math.PI / 10) * r); }
+      g.fill(); box(-4, -4, 8, 8, "#2b2458", 4); g.restore();
+    } else {
+      const n = Math.round(h.w / 16), s = h.w / n;
+      g.fillStyle = "#ff5d7a"; g.beginPath();
+      for (let i = 0; i < n; i++) { g.moveTo(h.x + i * s, h.y + h.h); g.lineTo(h.x + i * s + s / 2, h.y); g.lineTo(h.x + (i + 1) * s, h.y + h.h); }
+      g.fill();
+    }
+  }
+
+  const p = world.p;
+  if (!world.dead && !world.won && !finished) {
+    g.fillStyle = "#ffe27a22"; g.beginPath(); g.arc(p.x + 11, p.y + 14, 34, 0, 7); g.fill();
+    box(p.x + 9, p.y - 6, 4, 8, "#ffe27a");
+    box(p.x, p.y, PW, PH - 4, "#ffe27a", 10);
+    box(p.x + 6 + p.face * 3, p.y + 8, 4, 6, "#2b2458"); box(p.x + 13 + p.face * 3, p.y + 8, 4, 6, "#2b2458");
+    const k = p.ground && (key.left || key.right) ? Math.sin(world.t * .6) * 3 : 0;
+    box(p.x + 3, p.y + 25 + Math.min(0, k), 5, 5, "#e8a84a"); box(p.x + 14, p.y + 25 + Math.min(0, -k), 5, 5, "#e8a84a");
+  }
+  for (const q of parts) box(q.x, q.y, 5, 5, "#ffe27a");
+
+  text(`Room ${level + 1}/${LEVELS.length}: ${LEVELS[level].name}`, 20, 34, 20, "#e8ecff", "left");
+  text(`Oops: ${deaths}`, 20, 60, 16, "#aab2f0", "left");
+  if (level === 0 && world.t < 200) text("Arrows or A/D to walk, Space to jump. Reach the hatch.", 480, 200, 20);
+  if (world.flip) text("← controls reversed →", 480, 150, 24, "#ff9db0");
+  if (paused) { box(0, 0, 960, 540, "#0d1024bb"); text("Paused", 480, 270, 44); }
+  if (world.dead) text("Fibbed!", 480, 250, 44, "#ff9db0");
+  if (finished) {
+    box(230, 170, 500, 180, "#0d1024ee", 16);
+    text("You made it home!", 480, 230, 36, "#ffe27a");
+    text(`Total oopses: ${deaths}`, 480, 275, 20);
+    text("Tap Start over to play again", 480, 315, 16, "#aab2f0");
+  }
+}
+
+let last = 0, acc = 0;
+function frame(t) {
+  acc += Math.min(100, t - (last || t)); last = t;
+  while (acc >= 1000 / 60) { tick(); acc -= 1000 / 60; }
+  music(); draw();
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(() => ({ level, deaths, finished }));
+window.claude?.hot?.ready ? window.claude.hot.ready(load) : load(window.claude?.hot?.data);
+</script>
+</body>
+</html>
