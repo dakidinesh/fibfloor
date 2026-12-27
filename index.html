@@ -25,7 +25,7 @@
   .head h2{font-size:20px;min-width:200px}
   #grid{display:grid;grid-template-columns:repeat(10,minmax(0,56px));gap:8px;width:100%;justify-content:center}
   #grid button{padding:4px 0;border-radius:10px;font-size:15px;min-height:46px}
-  #grid small{display:block;font-size:10px;color:#ffe27a;height:12px}
+  #grid small{display:block;font-size:11px;color:#ffe27a;height:12px}
   #grid button.current{border-color:#ffe27a;background:linear-gradient(#6a58b8,#3d2f80)}
   #donestars{font-size:56px;color:#ffe27a;letter-spacing:8px;text-shadow:0 4px 0 #8a5a12}
   #pausebtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;padding:6px 14px}
@@ -577,16 +577,27 @@ const themeOf = w => ({ sky: (228 + w * 23) % 360, land: (158 + w * 47) % 360, s
 let theme = themeOf(0);
 
 // Each world gets its own skyline, painted once and reused.
+let K = 1;
+function fit() {
+  const k = Math.max(1, Math.min(3, (cv.clientWidth || 960) * (window.devicePixelRatio || 1) / 960));
+  if (Math.abs(k - K) < .01) return;
+  K = k; cv.width = Math.round(960 * K); cv.height = Math.round(540 * K);
+  shade.width = cv.width; shade.height = cv.height;
+  scenery();
+}
+addEventListener("resize", fit);
 function scenery() {
   const w = Math.floor(level / PER_WORLD), r = rng(500 + w);
   theme = themeOf(w);
-  back.width = 1040; back.height = 540;
+  back.width = Math.round(1040 * K); back.height = Math.round(540 * K);
   const main = g; g = back.getContext("2d");
+  g.setTransform(K, 0, 0, K, 0, 0);
   const h = theme.sky;
   g.fillStyle = grad(0, 540, `hsl(${h} 48% 8%)`, `hsl(${(h + 40) % 360} 46% 30%)`); g.fillRect(0, 0, 1040, 540);
   for (let i = 0; i < 90; i++) circle(r() * 1040, r() * 300, r() * 1.5 + .3, "#ffffffaa");
   const mx = 180 + r() * 700;
-  circle(mx, 100, 62, "#fff6c81c"); circle(mx, 100, 36, "#f6f0c4"); circle(mx - 10, 92, 7, "#ded6a4"); circle(mx + 12, 112, 5, "#ded6a4");
+  const halo = g.createRadialGradient(mx, 100, 30, mx, 100, 150);
+  halo.addColorStop(0, "#fff3c044"); halo.addColorStop(1, "#fff3c000"); circle(mx, 100, 150, halo); circle(mx, 100, 36, "#f6f0c4"); circle(mx - 10, 92, 7, "#ded6a4"); circle(mx + 12, 112, 5, "#ded6a4");
   for (let layer = 0; layer < 3; layer++) {
     const c = `hsl(${(h + 20) % 360} ${34 - layer * 4}% ${24 - layer * 6}%)`, base = 330 + layer * 50;
     g.fillStyle = c;
@@ -667,7 +678,9 @@ function hatch(d) {
   g.strokeStyle = "#ff9be0aa"; g.lineWidth = 2;
   for (let i = 1; i < 4; i++) { g.beginPath(); g.arc(cx, cy + 2, i * 4.5, clock / 14 * (i % 2 ? 1 : -1), clock / 14 * (i % 2 ? 1 : -1) + 4); g.stroke(); }
 }
+function shadow(x, w) { g.fillStyle = "#00000055"; g.beginPath(); g.ellipse(x, FY + 3, w, 3.5, 0, 0, 7); g.fill(); }
 function hero(p, run = p.ground && (key.left || key.right)) {
+  if (p.ground && Math.abs(p.y + PH - FY) < 1) shadow(p.x + PW / 2, 15);
   const bob = run ? Math.abs(Math.sin(clock * .35)) * -2 : Math.sin(clock * .05);
   const cx = p.x + PW / 2, foot = p.y + PH;
   const glow = g.createRadialGradient(cx, p.y + 14, 4, cx, p.y + 14, 46);
@@ -693,7 +706,7 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)");
 function attract() {
   const t = calm.matches ? 60 : clock % 420, x = -40 + t * 3;
   const gapOpen = x > 530, fall = gapOpen ? Math.min(600, ((x - 530) / 3) ** 2 * .9) : 0;
-  g.drawImage(back, -40 - Math.sin(clock / 240) * 30, 0);
+  g.drawImage(back, -40 - Math.sin(clock / 240) * 30, 0, 1040, 540);
   weather();
   const star = clock % 260;   // shooting star
   if (star < 40 && !calm.matches) {
@@ -714,6 +727,7 @@ function attract() {
 }
 
 function draw() {
+  g.setTransform(K, 0, 0, K, 0, 0);
   g.save();
   if (shake > .5) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   if (screen === "title") {
@@ -722,9 +736,16 @@ function draw() {
     g.restore(); return;
   }
   const p = world.p;
-  g.drawImage(back, -40 - (p.x - 480) * .04, 0);
+  g.drawImage(back, -40 - (p.x - 480) * .04, 0, 1040, 540);
   weather();
-  for (const s of world.solids) if (s.y <= 540) ground(s);
+  // Floor pieces that are still standing are painted as one strip, so no join marks a trap.
+  const strips = [];
+  for (const s of world.solids.filter(o => o.y === FY && !o.falling && !o.gone).sort((a, b) => a.x - b.x)) {
+    const last = strips.at(-1);
+    if (last && s.x <= last.x + last.w) last.w = s.x + s.w - last.x; else strips.push({ x: s.x, y: s.y, w: s.w, h: s.h });
+  }
+  strips.forEach(ground);
+  for (const s of world.solids) if (s.y <= 540 && (s.y !== FY || s.falling)) ground(s);
   hatch(world.door);
   for (const h of world.hazards) if (!h.hidden) {
     if (h.saw) { blade(h); continue; }
@@ -740,15 +761,17 @@ function draw() {
     g.strokeStyle = `rgba(255,190,235,${1 - u})`; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, 10 + u * 80, 0, 7); g.stroke();
   }
   if (LEVELS[level].dark && !world.dead) {
-    shade.width = 960; shade.height = 540;
     const main = g; g = shade.getContext("2d");
+    g.setTransform(K, 0, 0, K, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, 960, 540);
     g.fillStyle = "#04050df5"; g.fillRect(0, 0, 960, 540);
     g.globalCompositeOperation = "destination-out";
     for (const [x, y, r] of [[p.x + 11, p.y + 14, 190], [world.door.x + 17, world.door.y + 24, 80]]) {
       const l = g.createRadialGradient(x, y, r * .4, x, y, r); l.addColorStop(0, "#000"); l.addColorStop(1, "#0000"); circle(x, y, r, l);
     }
-    g = main; g.drawImage(shade, 0, 0);
+    g = main; g.drawImage(shade, 0, 0, 960, 540);
   }
+  const edge = g.createRadialGradient(480, 270, 300, 480, 270, 640);
+  edge.addColorStop(0, "#0000"); edge.addColorStop(1, "#00000066"); g.fillStyle = edge; g.fillRect(-20, -20, 1000, 580);
   for (const q of parts) box(q.x, q.y, q.s, q.s, q.c, 2);
   if (world.dead) {   // shockwave, and the lamp's little ghost drifting up
     const a = clock - died, x = p.x + 11, y = Math.min(p.y + 15, 520);
@@ -788,7 +811,7 @@ function frame(t) {
 }
 function boot(d) {
   loadProgress(d && d.prog);
-  level = prog.level; scenery(); reset(); show("title");
+  level = prog.level; shade.width = 960; shade.height = 540; scenery(); fit(); reset(); show("title");
   if (d && d.screen === "play") start(level);
   requestAnimationFrame(frame);
 }
