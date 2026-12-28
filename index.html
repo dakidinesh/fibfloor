@@ -13,6 +13,7 @@
   body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   canvas{width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;touch-action:none}
+  #safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding:env(safe-area-inset-top) 0 0 env(safe-area-inset-left)}
   button{font:inherit;font-weight:600;font-size:16px;color:#eef0ff;background:linear-gradient(#3a418c,#242a62);border:2px solid #8d96ff66;border-radius:14px;padding:9px 18px;box-shadow:0 4px 0 #12153a;cursor:pointer;touch-action:manipulation}
   button:active{transform:translateY(3px);box-shadow:0 1px 0 #12153a}
   button:disabled{opacity:.35;cursor:default;transform:none}
@@ -31,12 +32,13 @@
   #grid small{display:block;font-size:11px;color:#ffe27a;height:12px}
   #grid button.current{border-color:#ffe27a;background:linear-gradient(#6a58b8,#3d2f80)}
   #donestars{font-size:56px;color:#ffe27a;letter-spacing:8px;text-shadow:0 4px 0 #8a5a12}
-  #pausebtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;padding:6px 14px}
+  #pausebtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;width:56px;height:48px;padding:0}
   .playonly{display:none}
   body.playing #pausebtn{display:block}
-  .pad{position:fixed;z-index:2;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));justify-content:space-between;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
+  .pad{position:fixed;z-index:2;left:0;right:0;bottom:max(6px,env(safe-area-inset-bottom));justify-content:space-between;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
   .pad div{display:flex;gap:12px}
-  .pad button{pointer-events:auto;touch-action:none;font-size:24px;width:80px;height:58px;opacity:.6}
+  .pad button{position:relative;pointer-events:auto;touch-action:none;font-size:26px;width:92px;height:64px;padding:0;opacity:.6}
+  .pad button::after{content:"";position:absolute;inset:-18px -6px}   /* a near miss still counts */
   .pad button.on{opacity:1;background:#6a73d0}
   body.playing.touch .pad{display:flex}
   @media (orientation:portrait){
@@ -45,7 +47,8 @@
   }
   @media (max-width:640px){#grid{grid-template-columns:repeat(5,minmax(0,56px))}}
   @media (max-height:460px){
-    .screen{gap:7px}h1{font-size:54px}.big{padding:8px 40px;font-size:20px}
+    .screen{gap:9px}h1{font-size:54px}#title h1 svg{width:min(94vw,600px,90vh)!important}
+    #map{gap:6px;padding:8px}#map .head button{padding:5px 14px}#grid{gap:6px}#grid button{min-height:42px;font-size:17px;box-shadow:0 3px 0 #12153a}.big{padding:8px 40px;font-size:20px}
     #grid button{min-height:36px}#settings button{padding:5px 14px}#donestars{font-size:40px}
   }
   #title{background:linear-gradient(#0b0d1e99,#0b0d1e55 55%,#0b0d1e00 82%)}
@@ -133,6 +136,7 @@
 </style>
 </head>
 <body>
+<div id="safe"></div>
 <div id="stage">
   <canvas id="c" width="960" height="540"></canvas>
 </div>
@@ -674,7 +678,8 @@ function start(i) {
 let born = 0, died = 0, wonAt = null, emerged = new Map();
 // rooms[k] is screen k of the level: finished ones stay as you left them, later ones wait.
 let rooms = [], camX = 0, caught = false;
-const camTarget = () => Math.max(-110, Math.min((world.count - 1) * 960, world.sec * 960 + world.p.x - 360));
+// A one-screen level sits in the middle of a wide view; longer ones scroll.
+const camTarget = () => world.count === 1 ? (960 - VW) / 2 : Math.max(-110, Math.min(world.count * 960 - VW, world.sec * 960 + world.p.x - 360 - (VW - 960) / 4));
 function reset(sec = 0) {
   world = newWorld(level, sec); if (caught) world.got = true;
   rooms.length = world.count; rooms[sec] = world;
@@ -762,7 +767,7 @@ function tick() {
   for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vy += q.g; q.life--; }
   parts = parts.filter(q => q.life > 0);
   if (screen === "done" && !calm.matches && clock % 3 === 0)   // confetti
-    parts.push({ x: Math.random() * 960, y: -8, vx: (Math.random() - .5) * 2, vy: 1 + Math.random() * 2, g: .02, s: 4 + Math.random() * 6,
+    parts.push({ x: Math.random() * VW, y: -8, vx: (Math.random() - .5) * 2, vy: 1 + Math.random() * 2, g: .02, s: 4 + Math.random() * 6,
       c: `hsl(${Math.random() * 360} 90% 66%)`, life: 220 });
   if (screen !== "play" || waiting()) return;
   shake *= .85; squash *= .8;
@@ -814,13 +819,23 @@ const themeOf = w => ({ sky: (228 + w * 23) % 360, land: (158 + w * 47) % 360, s
 let theme = themeOf(0);
 
 // Each world gets its own skyline, painted once and reused.
-let K = 1;
+// The view is always 540 tall and as wide as the screen's shape allows, from 16:9 to 20:9.
+let K = 1, VW = 960, notch = { x: 0, y: 0 };
 function fit() {
-  const k = Math.max(1, Math.min(3, (cv.clientWidth || 960) * (window.devicePixelRatio || 1) / 960));
-  if (Math.abs(k - K) < .01) return;
-  K = k; cv.width = Math.round(960 * K); cv.height = Math.round(540 * K);
+  const vw = Math.max(960, Math.min(1200, Math.round(540 * innerWidth / Math.max(1, innerHeight))));
+  const css = Math.min(innerWidth, innerHeight * vw / 540) || vw;
+  cv.style.width = css + "px"; cv.style.aspectRatio = `${vw} / 540`;
+  // How far a phone's camera cutout reaches into the picture, so the level name can step aside.
+  const safe = getComputedStyle($("safe")), unit = vw / css;
+  notch = { x: Math.max(0, parseFloat(safe.paddingLeft) - (innerWidth - css) / 2) * unit || 0,
+            y: Math.max(0, parseFloat(safe.paddingTop) - (innerHeight - css * 540 / vw) / 2) * unit || 0 };
+  const k = Math.max(1, Math.min(3, css * (window.devicePixelRatio || 1) / vw));
+  if (Math.abs(k - K) < .01 && vw === VW) return;
+  const repaint = Math.abs(k - K) >= .01;
+  K = k; VW = vw; cv.width = Math.round(VW * K); cv.height = Math.round(540 * K);
   shade.width = cv.width; shade.height = cv.height;
-  scenery();
+  if (repaint) scenery();
+  if (world) camX = camTarget();
 }
 addEventListener("resize", fit);
 function scenery() {
@@ -885,12 +900,12 @@ function weather() {
     g.fill();
   }
   for (let i = 0; i < 36; i++) {
-    const sx = (i * 263) % 960, sy = (i * 151) % 440, t = clock + i * 37, a = theme.air;
+    const sx = (i * 263) % VW, sy = (i * 151) % 440, t = clock + i * 37, a = theme.air;
     if (a === 0) circle(sx + Math.sin(t / 50) * 30, sy + Math.cos(t / 70) * 20, 2, `rgba(255,240,140,${.35 + .35 * Math.sin(t / 20)})`);
-    else if (a === 1) circle((sx + Math.sin(t / 40) * 20) % 960, (sy + t * .8) % 440, 2.2, "#ffffff99");
-    else if (a === 2) box((sx - t * 2 % 960 + 960) % 960, (sy + t * 7) % 440, 1.5, 12, "#a9c8ff55");
+    else if (a === 1) circle((sx + Math.sin(t / 40) * 20) % VW, (sy + t * .8) % 440, 2.2, "#ffffff99");
+    else if (a === 2) box((sx - t * 2 % VW + VW) % VW, (sy + t * 7) % 440, 1.5, 12, "#a9c8ff55");
     else if (a === 3) circle(sx + Math.sin(t / 30) * 14, 440 - (sy + t * .9) % 440, 2, "#ff9a5288");
-    else box((sx + t * .7) % 960, (sy + t * .5 + Math.sin(t / 25) * 16) % 440, 7, 4, `hsla(${theme.land},60%,70%,.6)`, 2);
+    else box((sx + t * .7) % VW, (sy + t * .5 + Math.sin(t / 25) * 16) % 440, 7, 4, `hsla(${theme.land},60%,70%,.6)`, 2);
   }
 }
 
@@ -1009,16 +1024,17 @@ function hero(p, run = p.ground && (key.left || key.right)) {
 // A looping chase behind the title: popping spikes, a collapsing floor and a hungry saw.
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 function attract() {
-  const t = calm.matches ? 60 : clock % 420, x = -40 + t * 3;
+  const t = calm.matches ? 60 : clock % 420, x = -40 + t * 3, side = (VW - 960) / 2;
   const gapOpen = x > 530, fall = gapOpen ? Math.min(600, ((x - 530) / 3) ** 2 * .9) : 0;
-  g.drawImage(back, -40 - Math.sin(clock / 240) * 30, 0, 1040, 540);
+  g.drawImage(back, -40 - Math.sin(clock / 240) * 30, 0, VW + 80, 540);
   weather();
+  g.save(); g.translate(side, 0);
   const star = clock % 260;   // shooting star
   if (star < 40 && !calm.matches) {
     g.strokeStyle = `rgba(255,255,255,${1 - star / 40})`; g.lineWidth = 2;
     g.beginPath(); g.moveTo(700 - star * 9, 40 + star * 4); g.lineTo(750 - star * 9, 18 + star * 4); g.stroke();
   }
-  ground({ x: 0, y: FY, w: 600, h: 100 }); ground({ x: 700, y: FY, w: 260, h: 100 });
+  ground({ x: -side - 8, y: FY, w: 608 + side, h: 100 }); ground({ x: 700, y: FY, w: 268 + side, h: 100 });
   if (fall < 120) ground({ x: 600, y: FY + fall, w: 100, h: 100 });
   hatch({ x: 880, y: FY - 48, w: 34, h: 48 });
   const rise = Math.max(0, Math.min(1, (x - 250) / 30));
@@ -1029,6 +1045,7 @@ function attract() {
   for (const from of [285, 575]) { const u = (x - from) / 140; if (u > 0 && u < 1) lift = 360 * u * (1 - u); }
   if (x < 885) hero({ x, y: FY - PH - lift, face: 1, ground: !lift }, !lift);
   else burst(897, FY - 26, 1, "#ffb3e6", 5, .1);
+  g.restore();
 }
 
 const opened = new WeakMap();
@@ -1068,6 +1085,8 @@ function drawRoom(w, k) {
     if (last && s.x <= last.x + last.w) last.w = s.x + s.w - last.x; else strips.push({ x: s.x, y: s.y, w: s.w, h: s.h });
   }
   if (k === 0 && strips.length && strips[0].x === 0) { strips[0].x = -140; strips[0].w += 140; }
+  const tail = strips.at(-1);   // and the floor runs on past the far edge of the level
+  if (k === w.count - 1 && tail && tail.x + tail.w >= 960) tail.w += 140;
   strips.forEach(ground);
   for (const s of w.solids) {
     if (s.y > 540 || plain(s)) continue;
@@ -1103,15 +1122,16 @@ function draw() {
   if (shake > .5) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   if (screen === "title") {
     attract();
+    g.translate((VW - 960) / 2, 0);
     for (const q of parts) box(q.x, q.y, q.s, q.s, q.c, 2);
     g.restore(); return;
   }
   const p = world.p, off = world.sec * 960 - camX;
   // The skyline scrolls slower than the ground, every other copy mirrored so it never seams.
   const bx = -((Math.max(0, camX) * .22) % 2080);
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 4; k++) {
     const at = bx + k * 1040;
-    if (at > 960 || at + 1040 < 0) continue;
+    if (at > VW || at + 1040 < 0) continue;
     g.save();
     if (k % 2) { g.translate(at + 1040, 0); g.scale(-1, 1); g.drawImage(back, 0, 0, 1040, 540); }
     else g.drawImage(back, at, 0, 1040, 540);
@@ -1120,7 +1140,7 @@ function draw() {
   weather();
   rooms.forEach((w, k) => {
     const dx = k * 960 - camX;
-    if (dx > 960 || dx + 960 < 0) return;
+    if (dx > VW || dx + 960 < 0) return;
     g.save(); g.translate(dx, 0); drawRoom(w, k); g.restore();
   });
   g.save(); g.translate(off, 0);
@@ -1134,17 +1154,17 @@ function draw() {
   g.restore();
   if (LEVELS[level].dark && !world.dead) {
     const main = g; g = shade.getContext("2d");
-    g.setTransform(K, 0, 0, K, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, 960, 540);
-    g.fillStyle = "#04050df5"; g.fillRect(0, 0, 960, 540);
+    g.setTransform(K, 0, 0, K, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, VW, 540);
+    g.fillStyle = "#04050df5"; g.fillRect(0, 0, VW, 540);
     g.globalCompositeOperation = "destination-out";
     const end = rooms[world.count - 1], hatchX = (world.count - 1) * 960 - camX + end.door.x;
     for (const [x, y, r] of [[p.x + off + 11, p.y + 14, 190], [hatchX + 17, end.door.y + 24, 80]]) {
       const l = g.createRadialGradient(x, y, r * .4, x, y, r); l.addColorStop(0, "#000"); l.addColorStop(1, "#0000"); circle(x, y, r, l);
     }
-    g = main; g.drawImage(shade, 0, 0, 960, 540);
+    g = main; g.drawImage(shade, 0, 0, VW, 540);
   }
-  const edge = g.createRadialGradient(480, 270, 300, 480, 270, 640);
-  edge.addColorStop(0, "#0000"); edge.addColorStop(1, "#00000066"); g.fillStyle = edge; g.fillRect(-20, -20, 1000, 580);
+  const mid = VW / 2, edge = g.createRadialGradient(mid, 270, 300, mid, 270, mid + 160);
+  edge.addColorStop(0, "#0000"); edge.addColorStop(1, "#00000066"); g.fillStyle = edge; g.fillRect(-20, -20, VW + 40, 580);
   g.save(); g.translate(screen === "done" ? 0 : off, 0);
   for (const q of parts) box(q.x, q.y, q.s, q.s, q.c, 2);
   g.restore();
@@ -1155,12 +1175,12 @@ function draw() {
     const gx = x + Math.sin(a / 6) * 10, gy = y - a * 2.2;
     box(gx - 10, gy - 12, 20, 24, "#cfe4ff", [10, 10, 4, 4]); circle(gx - 4, gy - 2, 2.5, "#2b2150"); circle(gx + 4, gy - 2, 2.5, "#2b2150");
     g.globalAlpha = 1;
-    if (a < 8 && !calm.matches) { g.fillStyle = `rgba(255,90,120,${.4 - a / 20})`; g.fillRect(-20, -20, 1000, 580); }
+    if (a < 8 && !calm.matches) { g.fillStyle = `rgba(255,90,120,${.4 - a / 20})`; g.fillRect(-20, -20, VW + 40, 580); }
   }
-  if (world.flip) { g.fillStyle = `rgba(190,90,255,${.09 + Math.sin(clock / 9) * .05})`; g.fillRect(-20, -20, 1000, 580); }
+  if (world.flip) { g.fillStyle = `rgba(190,90,255,${.09 + Math.sin(clock / 9) * .05})`; g.fillRect(-20, -20, VW + 40, 580); }
   const open_ = (clock - born) / (tries ? 14 : 30);   // circle wipe into the level
   if (screen === "play" && open_ < 1 && !calm.matches) {
-    g.fillStyle = "#0b0d1e"; g.beginPath(); g.rect(-20, -20, 1000, 580); const hole = Math.max(1, open_ * open_ * 1100);
+    g.fillStyle = "#0b0d1e"; g.beginPath(); g.rect(-20, -20, VW + 40, 580); const hole = Math.max(1, open_ * open_ * 1300);
     g.moveTo(p.x + off + 11 + hole, p.y + 15); g.arc(p.x + off + 11, p.y + 15, hole, 0, 7, true); g.fill("evenodd");
   }
   g.restore();
@@ -1168,21 +1188,23 @@ function draw() {
     const a = clock - born;
     if (!tries && a < 110) {   // level name sweeps across
       const slide = a < 24 ? (1 - a / 24) ** 3 * -700 : a > 86 ? ((a - 86) / 24) ** 3 * 700 : 0;
-      text(`Level ${level + 1}`, 480 + slide, 112, 46, "#ffe27a"); text(LEVELS[level].name, 480 - slide, 142, 20, "#c3c9ff");
+      text(`Level ${level + 1}`, mid + slide, 112, 46, "#ffe27a"); text(LEVELS[level].name, mid - slide, 142, 20, "#c3c9ff");
     }
     g.font = "600 16px Fredoka,system-ui,sans-serif";
     const plate = Math.max(150, g.measureText(`${LEVELS[level].name} · oopses ${tries}`).width + 34);
+    g.save(); g.translate(notch.x, notch.y);
     box(8, 8, plate, 62, "#0b0d1eb0", 16); box(8, 14, 5, 50, "#ffd45a", 3);
     text(`Level ${level + 1}`, 20, 36, 26, "#ffe27a", "left");
     text(`${LEVELS[level].name} · oopses ${tries}`, 20, 60, 16, "#c3c9ff", "left");
+    g.restore();
     for (let k = 0; k < world.count; k++) {   // how far through the level you are
-      const x = 480 + (k - (world.count - 1) / 2) * 28;
-      circle(x, 26, k === world.sec ? 10 : 7, "#0b0d1ecc");
-      circle(x, 26, k === world.sec ? 7 : 4.5, k < world.sec ? "#5ee6c4" : k === world.sec ? "#ffe27a" : k === world.count - 1 ? "#ff9be0" : "#6b72b8");
+      const x = mid + (k - (world.count - 1) / 2) * 28;
+      circle(x, 26 + notch.y, k === world.sec ? 10 : 7, "#0b0d1ecc");
+      circle(x, 26 + notch.y, k === world.sec ? 7 : 4.5, k < world.sec ? "#5ee6c4" : k === world.sec ? "#ffe27a" : k === world.count - 1 ? "#ff9be0" : "#6b72b8");
     }
-    if (LEVELS[level].hint) text(LEVELS[level].hint, 480, 180 + Math.sin(clock / 12) * 4, 24);
-    if (world.flip) text("← controls reversed →", 480, 150, 28, "#ff9db0");
-    if (world.dead) text("Fibbed!", 480, 260, Math.round(56 + 40 * Math.max(0, 1 - (clock - died) / 10)), "#ff9db0");
+    if (LEVELS[level].hint) text(LEVELS[level].hint, mid, 180 + Math.sin(clock / 12) * 4, 24);
+    if (world.flip) text("← controls reversed →", mid, 150, 28, "#ff9db0");
+    if (world.dead) text("Fibbed!", mid, 260, Math.round(56 + 40 * Math.max(0, 1 - (clock - died) / 10)), "#ff9db0");
   }
 }
 
@@ -1291,7 +1313,7 @@ function frame(t) {
 }
 function boot(d) {
   loadProgress(d && d.prog);
-  level = prog.level; shade.width = 960; shade.height = 540; scenery(); fit(); reset(); show("title");
+  level = prog.level; shade.width = 960; shade.height = 540; scenery(); reset(); fit(); show("title");
   if (d && d.screen === "play") start(level);
   requestAnimationFrame(frame);
 }
