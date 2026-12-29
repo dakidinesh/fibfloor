@@ -24,6 +24,10 @@ Build `android/Fibfloor.apk` (needs JDK 17, `platforms;android-36` and `build-to
 
     ./android/build.sh
 
+For Google Play, build the signed `android/Fibfloor.aab` (also needs `bundletool`):
+
+    ./android/bundle.sh
+
 Fonts in `android/fonts` are Lilita One and Fredoka from Google Fonts, used under the
 [SIL Open Font License](https://openfontlicense.org).
 
