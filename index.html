@@ -899,8 +899,38 @@ on("wipe", () => {
 function burst(x, y, n, colour, speed, gravity = .4) {
   for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * speed, vy: -Math.random() * speed * .8, g: gravity, s: 2 + Math.random() * 4, c: colour, life: 20 + Math.random() * 25 });
 }
+/* ---------- smoothing ---------- */
+// The game advances 60 times a second, but screens refresh at 60, 90, 120 or unevenly. So each frame is
+// drawn part-way between the last two steps. Only the picture is eased; the rules never see it.
+let camWas = 0;
+function movers() {
+  const list = [...parts];
+  for (const w of rooms) if (w) list.push(w.p, w.door, ...w.solids, ...w.hazards);
+  return list;
+}
+function mark() {
+  camWas = camX;
+  for (const o of movers()) { o.px = o.x; o.py = o.y; o.pw = o.w; }
+}
+// Runs paint() with everything moved back by the fraction of a step not yet reached.
+function eased(a, paint) {
+  const saved = [], cam = camX, now = clock;
+  // A jump this big is a teleport (restart, next screen), not movement.
+  const mix = (was, is) => was === undefined || Math.abs(is - was) > 60 ? is : was + (is - was) * a;
+  for (const o of movers()) {
+    saved.push([o, o.x, o.y, o.w]);
+    o.x = mix(o.px, o.x); o.y = mix(o.py, o.y); if (o.w !== undefined) o.w = mix(o.pw, o.w);
+  }
+  camX = mix(camWas, camX); clock = now - 1 + a;
+  try { paint(); } finally {
+    for (const [o, x, y, w] of saved) { o.x = x; o.y = y; if (w !== undefined) o.w = w; }
+    camX = cam; clock = now;
+  }
+}
+
 function tick() {
   clock++;
+  mark();
   if (screen === "paused" || screen === "map" || screen === "settings") return;
   for (const q of parts) { q.x += q.vx; q.y += q.vy; q.vy += q.g; q.life--; }
   parts = parts.filter(q => q.life > 0);
@@ -918,8 +948,9 @@ function tick() {
   const before = world.p.ground, p = world.p, falling = new Set(world.solids.filter(o => o.falling));
   for (const e of step(world, key)) {
     if (e === "win" && world.exit) {   // through to the next screen without stopping
-      for (const q of parts) q.x -= 960;
+      for (const q of parts) { q.x -= 960; q.px -= 960; }
       world = nextSection(level, world); if (caught) world.got = true;
+      world.p.px -= 960;
       rooms[world.sec] = world; sound("check");
       return;
     }
@@ -1452,7 +1483,7 @@ let last = 0, acc = 0;
 function frame(t) {
   acc += Math.min(100, t - (last || t)); last = t;
   while (acc >= 1000 / 60) { tick(); acc -= 1000 / 60; }
-  music(); draw(); logoHero();
+  music(); eased(acc / (1000 / 60), () => { draw(); logoHero(); });
   requestAnimationFrame(frame);
 }
 function boot(d) {

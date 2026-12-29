@@ -12,7 +12,7 @@ KEY="$HOME/.android/fibfloor.keystore"
 rm -rf build && mkdir -p build/assets build/classes build/dex
 python3 -I pack.py ../index.html build/assets
 "$TOOLS/aapt2" compile --dir res -o build/res.zip
-"$TOOLS/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A build/assets --version-code 5 --version-name 2.0 -o build/unsigned.apk build/res.zip
+"$TOOLS/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A build/assets --version-code 6 --version-name 2.1 -o build/unsigned.apk build/res.zip
 javac --release 8 -classpath "$JAR" -d build/classes java/io/github/dakidinesh/fibfloor/*.java
 "$TOOLS/d8" --release --lib "$JAR" --min-api 26 --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
