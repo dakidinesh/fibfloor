@@ -3,7 +3,7 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <application android:label="Fibfloor" android:icon="@mipmap/icon" android:theme="@style/Game"
-      android:isGame="true" android:allowBackup="true" android:enableOnBackInvokedCallback="false">
+      android:isGame="true" android:appCategory="game" android:allowBackup="true" android:enableOnBackInvokedCallback="false">
     <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
       <intent-filter>
