@@ -37,13 +37,13 @@
   body.playing #pausebtn{display:block}
   .pad{position:fixed;z-index:2;left:0;right:0;bottom:max(6px,env(safe-area-inset-bottom));justify-content:space-between;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
   .pad div{display:flex;gap:12px}
-  .pad button{position:relative;pointer-events:auto;touch-action:none;font-size:26px;width:92px;height:64px;padding:0;opacity:.6}
+  .pad button{position:relative;pointer-events:auto;touch-action:none;font-size:26px;width:calc(92px*var(--pad,1));height:calc(64px*var(--pad,1));padding:0;opacity:.6}
   .pad button::after{content:"";position:absolute;inset:-18px -6px}   /* a near miss still counts */
   .pad button.on{opacity:1;background:#6a73d0}
   body.playing.touch .pad{display:flex}
   @media (orientation:portrait){
     body.touch .pad{bottom:12vh}
-    .pad button{width:88px;height:76px;opacity:.9}
+    .pad button{width:calc(88px*var(--pad,1));height:calc(76px*var(--pad,1));opacity:.9}
   }
   @media (max-width:640px){#grid{grid-template-columns:repeat(5,minmax(0,56px))}}
   @media (max-height:460px){
@@ -134,7 +134,7 @@
   @keyframes turn{0%,25%{rotate:0deg}65%,100%{rotate:-90deg}}
   @media (orientation:portrait){body.playing.touch:not(.upright) #turn{display:flex}}
   .ic{width:1em;height:1em;fill:currentColor;vertical-align:-.12em}
-  .pad .ic{font-size:30px}#pausebtn .ic{font-size:22px}
+  .pad .ic{font-size:calc(30px*var(--pad,1))}#pausebtn .ic{font-size:22px}
   .toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:190px}
   .toggle i{flex:none;width:38px;height:22px;border-radius:99px;background:#0b0d1e;position:relative;box-shadow:inset 0 2px 3px #000a}
   .toggle i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#8b90c4;transition:translate .18s,background .18s}
@@ -200,6 +200,7 @@
   <div class="card">
   <h2>Settings</h2>
   <button class="toggle" data-set="sfx"><span>Sound effects</span><i></i></button><button class="toggle" data-set="music"><span>Music</span><i></i></button><button class="toggle" data-set="buzz" id="buzz"><span>Vibration</span><i></i></button>
+  <button id="size"></button>
   <button id="full">Full screen</button>
   <button data-go="how">How to play</button><button data-go="about">Credits &amp; privacy</button>
   <button id="wipe">Erase progress</button>
@@ -638,7 +639,7 @@ let g = cv.getContext("2d");
 const key = { left: false, right: false, jump: false };
 const COUNT = LEVELS.length;
 let level = 0, screen = "title", world = newWorld(0), pause = 0, parts = [], tries = 0, shake = 0, squash = 0, page = 0, clock = 0;
-let prog = { level: 0, unlocked: 0, stars: {}, flies: {}, v: 5, deaths: 0, sfx: true, music: true, buzz: true, best: {}, skin: 0 };
+let prog = { level: 0, unlocked: 0, stars: {}, flies: {}, v: 5, deaths: 0, sfx: true, music: true, buzz: true, pads: 1, best: {}, skin: 0 };
 const inApp = location.pathname.startsWith("/android_asset/");
 // Testing shortcut on the web: add ?unlock to the address to open every level.
 const allOpen = new URLSearchParams(location.search).has("unlock");
@@ -747,6 +748,8 @@ function show(name) {
 function labels() {
   for (const t of document.querySelectorAll("[data-set]")) t.setAttribute("aria-pressed", !!prog[t.dataset.set]);
   $("buzz").hidden = !navigator.vibrate || !document.body.classList.contains("touch");
+  $("size").textContent = `Buttons: ${(PADS[prog.pads] || PADS[1])[0]}`;
+  $("size").hidden = !document.body.classList.contains("touch");
   $("full").hidden = inApp || !document.documentElement.requestFullscreen;
   $("wipe").textContent = "Erase progress";
 }
@@ -886,6 +889,7 @@ function back1() {
 }
 window.appBack = back1;
 document.addEventListener("visibilitychange", () => { if (document.hidden) ac?.suspend(); else ac?.resume(); });
+on("size", () => { prog.pads = (prog.pads + 1) % PADS.length; save(); sizePads(); labels(); });
 on("full", () => {
   const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   r?.then(() => window.screen.orientation?.lock?.("landscape")).catch(() => {});
@@ -991,7 +995,14 @@ let theme = themeOf(0);
 // Each world gets its own skyline, painted once and reused.
 // The view is always 540 tall and as wide as the screen's shape allows, from 16:9 to 20:9.
 let K = 1, VW = 960, notch = { x: 0, y: 0 };
+// Touch buttons grow with the screen (small phone to tablet), then by the player's choice.
+const PADS = [["Small", .82], ["Medium", 1], ["Large", 1.22]];
+function sizePads() {
+  const screenScale = Math.max(.85, Math.min(1.4, Math.min(innerWidth, innerHeight) / 410));
+  document.documentElement.style.setProperty("--pad", (screenScale * (PADS[prog.pads] || PADS[1])[1]).toFixed(3));
+}
 function fit() {
+  sizePads();
   const vw = Math.max(960, Math.min(1200, Math.round(540 * innerWidth / Math.max(1, innerHeight))));
   const css = Math.min(innerWidth, innerHeight * vw / 540) || vw;
   cv.style.width = css + "px"; cv.style.aspectRatio = `${vw} / 540`;
